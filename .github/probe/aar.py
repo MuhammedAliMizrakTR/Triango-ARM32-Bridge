@@ -76,7 +76,7 @@ def bom_mappings():
 
 def wrapper_hashes():
     print("### Gradle distribution SHA-256")
-    for v in ("8.14.8", "8.14.3", "8.13"):
+    for v in ("9.9.3", "9.5.0", "9.1.0"):
         url = f"https://services.gradle.org/distributions/gradle-{v}-bin.zip"
         try:
             h = hashlib.sha256()
@@ -94,7 +94,7 @@ def wrapper_hashes():
 
 def agp_gradle_requirement():
     print("### AGP -> minimum Gradle (strings in plugin jar)")
-    for v in ("8.13.2", "8.13.1", "8.13.0", "8.12.3", "8.12.0", "8.11.1", "8.10.1"):
+    for v in ("9.5.3", "9.4.1", "9.1.0", "9.0.0", "8.13.2"):
         url = f"{G}/com/android/tools/build/gradle/{v}/gradle-{v}.jar"
         try:
             data = urllib.request.urlopen(url, timeout=120).read()
