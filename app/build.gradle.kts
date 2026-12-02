@@ -9,8 +9,13 @@ plugins {
 android {
     namespace = "com.triango.mualiy.larp.arm"
 
-    // compileSdk 37 is required by material3 1.5.0 / lifecycle 2.10 / navigation 2.9.8.
-    compileSdk = 37
+    // material3 1.5.0 needs compileSdk 37.1 or newer (37.2 is current), which the
+    // AGP 9 minor-API DSL expresses explicitly.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.triango.mualiy.larp.arm"
