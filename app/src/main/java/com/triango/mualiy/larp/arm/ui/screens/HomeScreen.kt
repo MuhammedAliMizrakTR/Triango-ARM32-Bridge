@@ -50,7 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.triango.mualiy.larp.arm.core.env.EnvironmentSnapshot
 import com.triango.mualiy.larp.arm.core.model.PackageInfo
-import com.triango.mualiy.larp.arm.core.model.SortOrder
+import com.triango.mualiy.larp.arm.core.settings.SortOrder
 import com.triango.mualiy.larp.arm.core.shell.Shell
 import com.triango.mualiy.larp.arm.ui.components.AppRow
 import com.triango.mualiy.larp.arm.ui.components.CompactStat

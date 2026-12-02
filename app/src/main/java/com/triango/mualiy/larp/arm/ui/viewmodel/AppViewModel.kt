@@ -9,7 +9,7 @@ import com.triango.mualiy.larp.arm.core.model.ActionResult
 import com.triango.mualiy.larp.arm.core.model.BackupEntry
 import com.triango.mualiy.larp.arm.core.model.JobState
 import com.triango.mualiy.larp.arm.core.model.PackageInfo
-import com.triango.mualiy.larp.arm.core.model.SortOrder
+import com.triango.mualiy.larp.arm.core.settings.SortOrder
 import com.triango.mualiy.larp.arm.core.model.TransferMethod
 import com.triango.mualiy.larp.arm.core.settings.TriangoSettings
 import kotlinx.coroutines.flow.MutableSharedFlow

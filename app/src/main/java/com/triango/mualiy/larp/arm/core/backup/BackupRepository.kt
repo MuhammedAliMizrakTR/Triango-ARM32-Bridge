@@ -91,9 +91,10 @@ class BackupRepository(
 
         session.step(1, "veri okunuyor")
         val dataDir = settings.envPath("/data/data/${pkg.packageName}")
+        val dataParent = dataDir.substringBeforeLast('/')
         val archive = File(dir, "data.tar.gz")
         val tarCmd = buildString {
-            append("cd ${Shell.quote(dataDir.parent)} && ")
+            append("cd ${Shell.quote(dataParent)} && ")
             append("tar -czf ${Shell.quote(archive.absolutePath)} ${Shell.quote(pkg.packageName)}")
         }
         val tar = shell.exec(settings.envCommand(tarCmd), timeoutMs = 20 * 60_000)

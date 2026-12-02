@@ -309,15 +309,16 @@ fun ClickableRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.large,
-    content: @Composable RowScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         onClick = onClick,
-        content = content,
-    )
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) { content() }
+    }
 }
 
 @Composable

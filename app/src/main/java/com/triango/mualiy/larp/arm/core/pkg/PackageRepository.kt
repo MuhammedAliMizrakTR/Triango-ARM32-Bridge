@@ -168,13 +168,15 @@ class PackageRepository(
         var firstInstall = 0L
         var lastUpdate = 0L
         var minSdk = 0
+        var abi = ""
         runCatching {
             val info = pm.getPackageInfo(ai.packageName, 0)
             versionName = info.versionName
             versionCode = info.longVersionCode
             firstInstall = info.firstInstallTime
             lastUpdate = info.lastUpdateTime
-            minSdk = info.applicationInfo.minSdkVersion
+            minSdk = info.applicationInfo?.minSdkVersion ?: 0
+            abi = info.applicationInfo?.primaryCpuAbi.orEmpty()
         }
         return PackageInfo(
             packageName = ai.packageName,
@@ -186,7 +188,7 @@ class PackageRepository(
             uid = ai.uid,
             apkPaths = apkPaths(ai),
             lastUpdateTime = lastUpdate,
-            abi = ai.primaryCpuAbi.orEmpty(),
+            abi = abi.ifBlank { ai.nativeLibraryDir?.substringAfterLast('/').orEmpty() },
             minSdk = minSdk,
             targetSdk = ai.targetSdkVersion,
             installedSince = firstInstall,

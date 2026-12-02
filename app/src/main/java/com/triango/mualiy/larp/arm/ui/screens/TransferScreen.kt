@@ -127,8 +127,16 @@ fun TransferScreen(
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TogglePill("Kullanıcı uygulamaları", !state.showSystem) { onShowSystem(false) }
-                TogglePill("Sistem dahil", state.showSystem) { onShowSystem(true) }
+                TogglePill(
+                    label = "Kullanıcı uygulamaları",
+                    selected = !state.showSystem,
+                    onClick = { onShowSystem(false) },
+                )
+                TogglePill(
+                    label = "Sistem dahil",
+                    selected = state.showSystem,
+                    onClick = { onShowSystem(true) },
+                )
             }
         }
 
