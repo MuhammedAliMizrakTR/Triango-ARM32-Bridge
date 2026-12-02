@@ -2,7 +2,10 @@
 # for the Android app module.  Removed once the app build is pinned.
 name: Android version probe
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - '.github/probe/**'
+      - '.github/workflows/_probe.yml'
 permissions:
   contents: read
 jobs:
