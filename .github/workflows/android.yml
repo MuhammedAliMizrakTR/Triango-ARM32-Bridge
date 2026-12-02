@@ -43,36 +43,42 @@ jobs:
       - name: Show toolchain
         run: ./gradlew --version
 
-      - name: Assemble
+      - name: Assemble (debug)
+        id: assemble
+        continue-on-error: true
         run: |
-          ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace \
-            | tee /tmp/gradle-build.log
+          set -o pipefail
+          ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee /tmp/gradle-build.log
 
-      - name: Upload APKs
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: triango-apk
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
-          retention-days: 30
+      - name: Assemble (release)
+        if: steps.assemble.outcome == 'success'
+        continue-on-error: true
+        id: assemble_release
+        run: |
+          ./gradlew :app:assembleRelease --stacktrace 2>&1 | tee -a /tmp/gradle-build.log
 
-      - name: Report result
+      - name: Publish Gradle log
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo "### Triango APK build"
-            echo
-            echo "* Gradle: $(grep -c . /tmp/gradle-build.log 2>/dev/null || echo 0) log lines"
-            echo "* Result: ${{ job.status }}"
-            echo
             echo '```'
-            grep -E "(FAILURE|What went wrong|Caused by|^e: |Execution failed|AAR metadata|minCompileSdk)" \
-              /tmp/gradle-build.log 2>/dev/null | tail -n 60 || true
+            grep -vE "^(> Task|Download |Starting a Gradle|Calculating task)" /tmp/gradle-build.log 2>/dev/null | tail -n 90 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           python3 .github/probe/publish.py /tmp/gradle-build.log "gradle-log" || true
+
+      - name: Fail on build error
+        if: steps.assemble.outcome == 'failure' || steps.assemble_release.outcome == 'failure'
+        run: exit 1
+
+      - name: Upload APKs
+        if: steps.assemble.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: triango-apk
+          path: |
+            app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+          retention-days: 30
