@@ -48,6 +48,14 @@ def main():
         print(f"- latest={latest} release={release} count={len(vers)}")
         print(f"- last stable: {st[-8:]}")
         print(f"- tail: {vers[-n:]}")
+        if label == "AGP":
+            for major in ("8.", "9."):
+                line = [v for v in st if v.startswith(major)]
+                print(f"- stable {major}x ({len(line)}): {line[-14:]}")
+        if label == "kotlin":
+            for major in ("2.2.", "2.3.", "2.4."):
+                line = [v for v in vers if v.startswith(major) and stable(v)]
+                print(f"- stable {major}x: {line[-8:]}")
         print()
 
 

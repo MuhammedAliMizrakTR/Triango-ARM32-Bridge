@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Print top-level declarations of the Material3 files the app builds on.
+"""Print Material3 API declarations + selected full sources.
 
-Usage: api.py [latest|prev|prev2 ...]   (default: latest)
+Usage: api.py <version> [<version> ...]     e.g. api.py 1.4.0
 """
 import io
 import os
@@ -10,21 +10,24 @@ import sys
 import urllib.request
 import zipfile
 
-G = "https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3"
+G = "https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3-android"
 
 TARGETS = {
     "MaterialTheme.kt", "MaterialShapes.kt", "Shapes.kt", "Typography.kt", "MotionScheme.kt",
-    "LoadingIndicator.kt", "ButtonGroup.kt", "FloatingToolbar.kt", "Buttons.kt",
-    "ProgressIndicators.kt", "PullToRefresh.kt", "NavigationBar.kt", "SegmentedButton.kt",
-    "Switch.kt", "Slider.kt", "Cards.kt", "ListItem.kt", "ModalBottomSheet.kt", "Snackbar.kt",
-    "AppBar.kt", "FloatingActionButton.kt", "IconButton.kt", "Chips.kt", "Dialog.kt",
-    "Tooltip.kt", "Tabs.kt", "Badge.kt", "Surface.kt", "Scaffold.kt", "SearchBar.kt",
-    "Menus.kt", "Divider.kt", "Checkbox.kt", "RadioButton.kt", "Icon.kt", "Text.kt",
-    "SplitButton.kt", "BottomAppBar.kt", "TopAppBar.kt", "ColorScheme.kt", "Theme.kt",
-    "Expressive.kt", "Shape.kt", "Motion.kt", "Button.kt", "ProgressIndicator.kt",
+    "LoadingIndicator.kt", "ButtonGroup.kt", "FloatingToolbar.kt", "Buttons.kt", "Button.kt",
+    "ProgressIndicator.kt", "ProgressIndicators.kt", "PullToRefresh.kt", "NavigationBar.kt",
+    "SegmentedButton.kt", "Switch.kt", "Slider.kt", "Cards.kt", "Card.kt", "ListItem.kt",
+    "ModalBottomSheet.kt", "BottomSheet.kt", "Snackbar.kt", "SnackbarHost.kt", "AppBar.kt",
+    "FloatingActionButton.kt", "IconButton.kt", "Chips.kt", "Dialog.kt", "Tooltip.kt", "Tabs.kt",
+    "Badge.kt", "Surface.kt", "Scaffold.kt", "SearchBar.kt", "Menus.kt", "Divider.kt",
+    "Checkbox.kt", "RadioButton.kt", "Icon.kt", "Text.kt", "SplitButton.kt", "BottomAppBar.kt",
+    "TopAppBar.kt", "ColorScheme.kt", "Theme.kt", "Expressive.kt", "Shape.kt", "Motion.kt",
     "MaterialExpressiveTheme.kt", "ShapeTokens.kt", "TypographyTokens.kt", "ColorTokens.kt",
-    "Common.kt", "Util.kt", "BottomSheet.kt", "SheetState.kt", "SnackbarHost.kt",
+    "Common.kt", "Util.kt", "SheetState.kt", "NavigationRail.kt", "NavigationDrawer.kt",
+    "TextField.kt", "Carousel.kt", "WavyProgressIndicator.kt", "CircularWavyProgressIndicator.kt",
 }
+
+FULL = {"MaterialTheme.kt", "MaterialShapes.kt", "MotionScheme.kt"}
 
 START = re.compile(
     r"^(fun |class |object |val |var |interface |enum class |sealed |typealias |data class "
@@ -32,34 +35,7 @@ START = re.compile(
 )
 
 
-def stable(v):
-    return not any(x in v for x in ("-alpha", "-beta", "-rc", "-dev", "-M", "-SNAPSHOT"))
-
-
-def all_versions():
-    raw = urllib.request.urlopen(f"{G}/maven-metadata.xml", timeout=30).read().decode()
-    return [v for v in re.findall(r"<version>([^<]+)</version>", raw) if stable(v)]
-
-
-def choose(vers, want):
-    chosen = []
-    if "latest" in want:
-        chosen.append(vers[-1])
-    lines = []
-    for v in reversed(vers):
-        minor = ".".join(v.split(".")[:2])
-        if minor not in lines:
-            lines.append(minor)
-    for key in want:
-        if key.startswith("prev"):
-            idx = int(key[4:] or "1")
-            if idx < len(lines):
-                cand = [v for v in vers if ".".join(v.split(".")[:2]) == lines[idx]]
-                chosen.append(cand[-1])
-    return chosen
-
-
-def declarations(src):
+def declarations(src, max_lines=24):
     out = []
     i = 0
     while i < len(src):
@@ -76,7 +52,7 @@ def declarations(src):
             block = list(ann)
             depth = 0
             k = i
-            while k < len(src) and len(block) - len(ann) < 14:
+            while k < len(src) and len(block) - len(ann) < max_lines:
                 block.append(src[k])
                 depth += src[k].count("(") - src[k].count(")")
                 s = src[k].rstrip()
@@ -94,21 +70,30 @@ def declarations(src):
 
 
 def main():
-    want = sys.argv[1:] or ["latest"]
-    vers = all_versions()
-    for ver in choose(vers, want):
-        url = f"{G}/{ver}/material3-{ver}-sources.jar"
-        print(f"## material3 {ver} — API declarations")
+    for ver in sys.argv[1:] or ["1.4.0"]:
+        url = f"{G}/{ver}/material3-android-{ver}-sources.jar"
+        print(f"## material3-android {ver}")
         try:
-            data = urllib.request.urlopen(url, timeout=120).read()
+            data = urllib.request.urlopen(url, timeout=180).read()
         except Exception as e:  # noqa: BLE001
             print(f"FAILED {e}")
             continue
         z = zipfile.ZipFile(io.BytesIO(data))
-        names = sorted(n for n in z.namelist() if n.endswith(".kt") and os.path.basename(n) in TARGETS)
-        print(f"files: {len(names)}")
-        for n in names:
-            src = z.read(n).decode("utf-8", "replace").split("\n")
+        kt = sorted(n for n in z.namelist() if n.endswith(".kt"))
+        print(f"kt files: {len(kt)}")
+        print("basenames: " + ", ".join(sorted({os.path.basename(n) for n in kt})))
+        print()
+        for n in kt:
+            base = os.path.basename(n)
+            if base not in TARGETS:
+                continue
+            text = z.read(n).decode("utf-8", "replace")
+            src = text.split("\n")
+            if base in FULL:
+                print(f"### FULL {n} ({len(src)} lines)")
+                print(text)
+                print()
+                continue
             out = declarations(src)
             if out:
                 print(f"### {n}")

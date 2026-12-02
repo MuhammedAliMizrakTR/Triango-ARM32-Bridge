@@ -19,7 +19,7 @@ jobs:
         run: |
           python3 .github/probe/meta.py > /tmp/meta.txt 2>&1 || true
           python3 .github/probe/aar.py > /tmp/aar.txt 2>&1 || true
-          python3 .github/probe/api.py latest prev > /tmp/api.txt 2>&1 || true
+          python3 .github/probe/api.py 1.4.0 > /tmp/api.txt 2>&1 || true
           cat /tmp/meta.txt /tmp/aar.txt /tmp/api.txt > /tmp/all.txt
           wc -c /tmp/meta.txt /tmp/aar.txt /tmp/api.txt /tmp/all.txt
       - name: Publish
