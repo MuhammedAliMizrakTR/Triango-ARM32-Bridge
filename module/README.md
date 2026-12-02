@@ -1,4 +1,10 @@
-# module/ — KernelSU / BakaSU module package
+# module/ — KernelSU / BakaSU module package (legacy)
+
+> **LEGACY — artık yüklenmiyor.** v2.0'dan itibaren Triango, root seviyesinde çalışan bir
+> Android uygulaması olarak dağıtılır (`com.triango.mualiy.larp.arm`). Bu modül paketi
+> tarihsel referans için korunmuştur; kurulması önerilmez (bootloop/kararsızlık riski).
+> Güncel yaklaşım: [`../docs/neutral-cutover.md`](../docs/neutral-cutover.md).
+
 
 Magisk/KernelSU-compatible module layout. `tools/package-module.sh` zips this
 directory together with the built payloads into

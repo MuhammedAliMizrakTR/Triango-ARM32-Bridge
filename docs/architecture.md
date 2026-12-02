@@ -1,5 +1,13 @@
 # Triango — Mimari / Architecture
 
+> **Durum (v2.0, neutral):** Bu belge v1.x LKM/KernelSU yaklaşımının mimarisini **tarihsel
+> referans** olarak korur. Yeni sürümde dağıtım yolu root seviyesinde çalışan Android
+> uygulamasıdır (`com.triango.mualiy.larp.arm`); LKM, `binfmt_misc`, `ld.config.txt` yaması ve
+> sistem özelliği değişikliği **kullanılmaz**. Güncel mimari için
+> [`neutral-cutover.md`](neutral-cutover.md) ve [`app-architecture.md`](app-architecture.md)
+> belgelerine bakın. Aşağıdaki katmanlar legacy `kernel/`, `module/`, `bridge/`, `gpu/`,
+> `nativebridge/` kodunu açıklar; bu kod derlenir ama yüklenmez.
+
 Bu belge Triango ARM32 Bridge'in bileşenlerini, exec akışını ve tasarım kararlarını tanımlar.
 (EN summary in each section header.)
 

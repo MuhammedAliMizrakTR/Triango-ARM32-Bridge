@@ -1,4 +1,9 @@
-# Triango NativeBridge — v1.0
+> **LEGACY — artık yüklenmiyor.** v2.0'dan itibaren Triango, root seviyesinde çalışan bir
+> Android uygulaması olarak dağıtılır (`com.triango.mualiy.larp.arm`). Bu belge yalnızca v1.x
+> LKM/KernelSU hattını belgeler; kurulması önerilmez (bootloop/kararsızlık riski).
+> Güncel yaklaşım: [`neutral-cutover.md`](neutral-cutover.md).
+
+# [LEGACY] Triango NativeBridge — v1.0
 
 Bu belge `libtriango_native_bridge.so`'yu ve KSU modül entegrasyonunu
 tanımlar: **LateLoad uyumlu**, **soft reboot ile aktive olabilen** ve

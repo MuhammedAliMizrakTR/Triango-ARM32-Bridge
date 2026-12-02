@@ -1,5 +1,32 @@
 # Yol Haritası / Roadmap
 
+## v2.0 — Neutral köprü: root uygulaması 🚧 (bu sürüm)
+
+- [x] LKM/KernelSU dağıtım yolunun terk edilmesi (bootloop/kararsızlık)
+- [x] `com.triango.mualiy.larp.arm` uygulamasının iskeleti (AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.11.01)
+- [x] Material 3 Expressive tema (`material3` 1.5.0): `MaterialTheme(motionScheme = expressive)`, 32dp+ köşeler, ifade edici tipografi
+- [x] `RootShell`: tek ayrıcalıklı komut kanalı, `Shell.quote` ile kaçırma, zaman aşımı
+- [x] Ortam tanılama: root yöneticisi, chroot, ABI, `tar`, boş alan
+- [x] Uygulama listeleme (Triango + ana sistem birleşik görünüm, veri boyutu, ABI, yedek durumu)
+- [x] Zorla durdurma, cache silme, veri silme, kaldırma (sistem paketleri korumalı)
+- [x] `tar.gz` veri yedeği ve geri yükleme (sahiplik + `restorecon`)
+- [x] Aktarım: **APK ile** ve **ana sistemden** (APK + `/data/data`), arayüzde ayrı kartlar
+- [x] Launch pad ile tam ekran başlatma + eski uygulamalar için açılıp kapatılabilir immersive düzeltmesi
+- [x] CI: `.github/workflows/android.yml` debug + release APK artefaktı
+
+### v2.1 — Sıradaki adımlar
+
+- [ ] 32-bit Android 13 kök dizini kurulum sihirbazı (system image indirme + doğrulama + bağlama)
+- [ ] 32-bit süreçler için GPU/EGL köprüsünün uygulama tarafından yönetilmesi (legacy `gpu/` kodunun yeniden kullanımı)
+- [ ] Yedek şifreleme (isteğe bağlı, parola tabanlı)
+- [ ] Zamanlanmış otomatik yedek (WorkManager)
+- [ ] Uygulama bazlı tam ekran profilleri (kalıcı saklama)
+- [ ] Release imzalama (CI keystore) ve GitHub Releases'e APK yükleme
+
+---
+
+Aşağıdaki bölümler v1.x LKM/KernelSU hattının tarihsel kaydıdır.
+
 ## v0.1 — Temel köprü (bu sürüm) ✅
 
 - [x] `triango_bridge.ko`: binfmt yakalama (GKI android16-6.12 uyumlu, yalnızca export semboller)

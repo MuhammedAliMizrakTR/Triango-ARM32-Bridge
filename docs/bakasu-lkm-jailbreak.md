@@ -1,4 +1,9 @@
-# Dağıtım Ortamı — KernelSU / BakaSU LKM Jailbreak Mode
+> **LEGACY — artık yüklenmiyor.** v2.0'dan itibaren Triango, root seviyesinde çalışan bir
+> Android uygulaması olarak dağıtılır (`com.triango.mualiy.larp.arm`). Bu belge yalnızca v1.x
+> LKM/KernelSU hattını belgeler; kurulması önerilmez (bootloop/kararsızlık riski).
+> Güncel yaklaşım: [`neutral-cutover.md`](neutral-cutover.md).
+
+# [LEGACY] Dağıtım Ortamı — KernelSU / BakaSU LKM Jailbreak Mode
 
 Triango, kilitli bootloader'lu Samsung cihazlarda (S26 Ultra) çalışmak zorunda. Bu ortamın
 kurallarını ve Triango'nun buna uyumunu anlatır.
