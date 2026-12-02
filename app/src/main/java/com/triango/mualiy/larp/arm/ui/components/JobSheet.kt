@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -176,7 +174,8 @@ fun JobSheet(
                             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                     ) {
                         LazyColumn(
-                            modifier = Modifier.padding(12.dp).verticalScroll(rememberScrollState()),
+                            modifier = Modifier.padding(12.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             items(job.log) { line ->
