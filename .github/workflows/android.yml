@@ -71,8 +71,8 @@ jobs:
             echo "* Result: ${{ job.status }}"
             echo
             echo '```'
-            grep -E "^(FAILURE|BUILD |e: |> Task :app:(assemble|compile)|Execution failed|Caused by|\* What went wrong)" \
-              /tmp/gradle-build.log 2>/dev/null | tail -n 40 || true
+            grep -E "(FAILURE|What went wrong|Caused by|^e: |Execution failed|AAR metadata|minCompileSdk)" \
+              /tmp/gradle-build.log 2>/dev/null | tail -n 60 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           python3 .github/probe/publish.py /tmp/gradle-build.log "gradle-log" || true

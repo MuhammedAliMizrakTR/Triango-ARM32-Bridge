@@ -19,7 +19,6 @@ android {
         versionCode = 1
         versionName = "2.0.0-neutral"
         vectorDrawables.useSupportLibrary = true
-        resourceConfigurations += listOf("tr", "en")
     }
 
     buildTypes {
@@ -48,6 +47,10 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        localeFilters += listOf("tr", "en")
     }
 
     packaging {
