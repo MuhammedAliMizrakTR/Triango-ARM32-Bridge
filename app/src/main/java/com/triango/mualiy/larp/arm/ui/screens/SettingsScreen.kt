@@ -31,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +67,7 @@ fun SettingsScreen(
     onChroot: (Boolean) -> Unit,
     onFullscreen: (Boolean) -> Unit,
     onRunDiagnostics: () -> Unit,
+    onPrepareEnvironment: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -135,10 +137,23 @@ fun SettingsScreen(
         }
 
         item {
-            Button(onClick = onRunDiagnostics, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.Android, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text("Tanılamayı çalıştır")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onPrepareEnvironment, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Storage, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text("Ortam iskeletini oluştur")
+                }
+                Text(
+                    "Kök dizini, alt klasörleri ve proc/sys/dev bağlarını hazırlar. " +
+                        "Sistem imajına dokunmaz.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onRunDiagnostics, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.Android, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text("Tanılamayı çalıştır")
+                }
             }
         }
 

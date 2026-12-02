@@ -3,6 +3,7 @@ package com.triango.mualiy.larp.arm.core
 import android.app.Application
 import com.triango.mualiy.larp.arm.core.backup.BackupRepository
 import com.triango.mualiy.larp.arm.core.env.EnvironmentProbe
+import com.triango.mualiy.larp.arm.core.env.RuntimeBootstrapper
 import com.triango.mualiy.larp.arm.core.job.JobRunner
 import com.triango.mualiy.larp.arm.core.launch.FullscreenController
 import com.triango.mualiy.larp.arm.core.pkg.PackageActions
@@ -27,6 +28,8 @@ class AppGraph(app: Application) {
     private fun currentSettings() = settings.settings.value
 
     val environment = EnvironmentProbe(shell, currentSettings())
+
+    val bootstrapper = RuntimeBootstrapper(shell) { currentSettings() }
 
     val packages = PackageRepository(app, shell) { currentSettings() }
 

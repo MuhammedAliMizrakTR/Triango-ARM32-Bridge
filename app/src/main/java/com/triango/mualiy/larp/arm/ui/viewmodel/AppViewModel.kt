@@ -361,6 +361,19 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun setBackupRoot(path: String) = updateSettings { it.copy(backupRoot = path) }
 
+    /** Creates the chroot skeleton (directories + bind mounts) with live steps. */
+    fun prepareEnvironment() {
+        jobRunner.run(
+            title = "Ortam hazırlanıyor",
+            subtitle = graph.settings.settings.value.environmentRoot,
+            steps = graph.bootstrapper.steps,
+        ) {
+            graph.bootstrapper.prepare(this)
+            refreshEnvironment()
+            "Ortam iskeleti hazır"
+        }
+    }
+
     fun runDiagnostics() {
         viewModelScope.launch {
             _settings.value = _settings.value.copy(probing = true)

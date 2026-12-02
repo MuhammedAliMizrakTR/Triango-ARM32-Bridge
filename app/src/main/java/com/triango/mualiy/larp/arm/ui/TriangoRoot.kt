@@ -151,6 +151,7 @@ fun TriangoRoot(viewModel: AppViewModel) {
                     onChroot = viewModel::setUseChroot,
                     onFullscreen = viewModel::setAutoFullscreen,
                     onRunDiagnostics = viewModel::runDiagnostics,
+                    onPrepareEnvironment = viewModel::prepareEnvironment,
                 )
             }
         }
