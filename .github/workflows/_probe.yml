@@ -8,17 +8,21 @@ on:
       - '.github/workflows/_probe.yml'
 permissions:
   contents: read
+  checks: write
 jobs:
   probe:
     name: Probe
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Maven metadata
-        run: python3 .github/probe/meta.py >> "$GITHUB_STEP_SUMMARY"
-      - name: AAR metadata
-        run: python3 .github/probe/aar.py >> "$GITHUB_STEP_SUMMARY"
-      - name: Material3 API
+      - name: Collect
         run: |
-          python3 .github/probe/api.py latest prev >> "$GITHUB_STEP_SUMMARY"
-          echo "summary bytes: $(wc -c < "$GITHUB_STEP_SUMMARY")" >> "$GITHUB_STEP_SUMMARY"
+          python3 .github/probe/meta.py > /tmp/meta.txt 2>&1 || true
+          python3 .github/probe/aar.py > /tmp/aar.txt 2>&1 || true
+          python3 .github/probe/api.py latest prev > /tmp/api.txt 2>&1 || true
+          cat /tmp/meta.txt /tmp/aar.txt /tmp/api.txt > /tmp/all.txt
+          wc -c /tmp/meta.txt /tmp/aar.txt /tmp/api.txt /tmp/all.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/probe/publish.py /tmp/all.txt probe-data
