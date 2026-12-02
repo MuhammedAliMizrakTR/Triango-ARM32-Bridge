@@ -193,6 +193,20 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
+    /** Opens the branded launch pad, which then starts the app full screen. */
+    fun openLaunchPad(pkg: PackageInfo, context: android.content.Context, fullscreen: Boolean = true) {
+        val intent = android.content.Intent(
+            context,
+            com.triango.mualiy.larp.arm.ui.launch.LaunchPadActivity::class.java,
+        )
+            .putExtra(com.triango.mualiy.larp.arm.ui.launch.LaunchPadActivity.EXTRA_PACKAGE, pkg.packageName)
+            .putExtra(com.triango.mualiy.larp.arm.ui.launch.LaunchPadActivity.EXTRA_LABEL, pkg.label)
+            .putExtra(com.triango.mualiy.larp.arm.ui.launch.LaunchPadActivity.EXTRA_FULLSCREEN, fullscreen)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+            .onFailure { toast("Başlatma ekranı açılamadı: ${it.message}") }
+    }
+
     /** Applies / clears the persistent immersive fix for legacy apps. */
     fun toggleFullscreenFix(enabled: Boolean) {
         graph.settings.update { it.copy(autoFullscreenLegacy = enabled) }

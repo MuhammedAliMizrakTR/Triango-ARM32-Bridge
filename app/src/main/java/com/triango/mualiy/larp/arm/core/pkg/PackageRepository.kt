@@ -132,7 +132,7 @@ class PackageRepository(
                 current != null && '=' in line -> {
                     val key = line.substringBefore('=').trim().substringAfterLast(' ')
                     val value = line.substringAfter('=').trim()
-                    current?.putIfAbsent(key, value)
+                    current.putIfAbsent(key, value)
                 }
             }
         }

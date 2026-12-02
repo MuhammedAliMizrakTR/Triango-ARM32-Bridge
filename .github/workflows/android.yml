@@ -6,6 +6,7 @@ name: Triango app
 on:
   push:
     branches: ['**']
+    tags: ['v*']
     paths-ignore:
       - 'docs/**'
       - 'README.md'
@@ -67,7 +68,7 @@ jobs:
             grep -vE "^(> Task|Download |Starting a Gradle|Calculating task)" /tmp/gradle-build.log 2>/dev/null | tail -n 90 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          python3 .github/probe/publish.py /tmp/gradle-build.log "gradle-log" || true
+          python3 tools/ci/publish_check.py /tmp/gradle-build.log "gradle-log" || true
 
       - name: Fail on build error
         if: steps.assemble.outcome == 'failure' || steps.assemble_release.outcome == 'failure'
@@ -82,3 +83,37 @@ jobs:
             app/build/outputs/apk/**/*.apk
           if-no-files-found: warn
           retention-days: 30
+
+  release:
+    name: Publish release APK
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: triango-apk
+          path: apk
+
+      - name: Rename
+        run: |
+          mkdir -p dist
+          for f in apk/**/*.apk; do
+            base=$(basename "$f")
+            case "$base" in
+              *release*|*unsigned*) cp "$f" dist/triango-${GITHUB_REF_NAME}-release.apk ;;
+              *) cp "$f" dist/triango-${GITHUB_REF_NAME}-debug.apk ;;
+            esac
+          done
+          ls -l dist
+
+      - name: Attach to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true

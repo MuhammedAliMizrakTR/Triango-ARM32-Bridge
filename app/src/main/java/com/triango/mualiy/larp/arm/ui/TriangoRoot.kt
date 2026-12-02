@@ -157,6 +157,7 @@ fun TriangoRoot(viewModel: AppViewModel) {
     }
 
     val current = detail
+    val context = androidx.compose.ui.platform.LocalContext.current
     if (current != null) {
         AppDetailSheet(
             app = current,
@@ -164,7 +165,7 @@ fun TriangoRoot(viewModel: AppViewModel) {
             autoFullscreen = settingsState.settings.autoFullscreenLegacy,
             onDismiss = { detail = null },
             onLaunch = { fullscreen ->
-                viewModel.launch(current, fullscreen)
+                viewModel.openLaunchPad(current, context, fullscreen)
                 detail = null
             },
             onForceStop = { viewModel.forceStop(current) },

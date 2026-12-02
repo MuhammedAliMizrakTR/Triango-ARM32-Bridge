@@ -65,7 +65,11 @@ class LaunchPadActivity : ComponentActivity() {
                     fixEnabled = fixEnabled,
                     onLaunch = {
                         lifecycleScope.launch {
-                            graph.fullscreen.launchFullscreen(packageName)
+                            if (fixEnabled) {
+                                graph.fullscreen.launchFullscreen(packageName)
+                            } else {
+                                graph.fullscreen.plainLaunch(packageName)
+                            }
                             delay(300)
                             finish()
                         }

@@ -205,41 +205,39 @@ fun JobSheet(
 @Composable
 private fun StepDot(state: StepState) {
     val extras = LocalTriangoColors.current
-    val (bg, fg, icon) = when (state) {
-        StepState.Done -> Triple(extras.successContainer, extras.onSuccessContainer, Icons.Rounded.Check)
-        StepState.Failed -> Triple(
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.onErrorContainer,
-            Icons.Rounded.ErrorOutline,
-        )
-        StepState.Running -> Triple(
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.onPrimary,
-            null,
-        )
-        StepState.Skipped -> Triple(
-            MaterialTheme.colorScheme.surfaceContainerHighest,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-            Icons.Rounded.Remove,
-        )
-        StepState.Pending -> Triple(
-            MaterialTheme.colorScheme.surfaceContainerHigh,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-            null,
-        )
+    val scheme = MaterialTheme.colorScheme
+    val bg: Color
+    val fg: Color
+    val icon: androidx.compose.ui.graphics.vector.ImageVector?
+    when (state) {
+        StepState.Done -> {
+            bg = extras.successContainer; fg = extras.onSuccessContainer; icon = Icons.Rounded.Check
+        }
+        StepState.Failed -> {
+            bg = scheme.errorContainer; fg = scheme.onErrorContainer; icon = Icons.Rounded.ErrorOutline
+        }
+        StepState.Running -> {
+            bg = scheme.primary; fg = scheme.onPrimary; icon = null
+        }
+        StepState.Skipped -> {
+            bg = scheme.surfaceContainerHighest; fg = scheme.onSurfaceVariant; icon = Icons.Rounded.Remove
+        }
+        StepState.Pending -> {
+            bg = scheme.surfaceContainerHigh; fg = scheme.onSurfaceVariant; icon = null
+        }
     }
     Box(
-        modifier = Modifier.size(26.dp).clip(CircleShape).background(bg as Color),
+        modifier = Modifier.size(26.dp).clip(CircleShape).background(bg),
         contentAlignment = Alignment.Center,
     ) {
         if (state == StepState.Running) {
             CircularProgressIndicator(
                 modifier = Modifier.size(14.dp),
                 strokeWidth = 2.dp,
-                color = fg as Color,
+                color = fg,
             )
         } else if (icon != null) {
-            Icon(icon, contentDescription = null, tint = fg as Color, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
         }
     }
 }

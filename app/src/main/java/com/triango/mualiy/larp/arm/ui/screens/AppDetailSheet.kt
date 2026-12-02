@@ -316,6 +316,6 @@ internal fun BackupRow(
 }
 
 internal fun formatDate(epochMs: Long): String {
-    val fmt = java.text.SimpleDateFormat("dd MMM yyyy · HH:mm", java.util.Locale("tr", "TR"))
+    val fmt = java.text.SimpleDateFormat("dd MMM yyyy · HH:mm", java.util.Locale.forLanguageTag("tr-TR"))
     return fmt.format(java.util.Date(epochMs))
 }
