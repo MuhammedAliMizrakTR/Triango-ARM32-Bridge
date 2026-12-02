@@ -1,0 +1,367 @@
+package com.triango.mualiy.larp.arm.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.triango.mualiy.larp.arm.core.AppGraph
+import com.triango.mualiy.larp.arm.core.env.EnvironmentSnapshot
+import com.triango.mualiy.larp.arm.core.job.JobRunner
+import com.triango.mualiy.larp.arm.core.model.ActionResult
+import com.triango.mualiy.larp.arm.core.model.BackupEntry
+import com.triango.mualiy.larp.arm.core.model.JobState
+import com.triango.mualiy.larp.arm.core.model.PackageInfo
+import com.triango.mualiy.larp.arm.core.model.SortOrder
+import com.triango.mualiy.larp.arm.core.model.TransferMethod
+import com.triango.mualiy.larp.arm.core.settings.TriangoSettings
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class HomeUiState(
+    val loading: Boolean = true,
+    val refreshing: Boolean = false,
+    val apps: List<PackageInfo> = emptyList(),
+    val query: String = "",
+    val showSystem: Boolean = false,
+    val sort: SortOrder = SortOrder.Name,
+    val error: String? = null,
+) {
+    val filtered: List<PackageInfo>
+        get() {
+            val q = query.trim().lowercase()
+            val base = apps.filter { showSystem || !it.isProtected }
+                .filter {
+                    q.isEmpty() || it.label.lowercase().contains(q) || it.packageName.contains(q)
+                }
+            return when (sort) {
+                SortOrder.Name -> base.sortedBy { it.label.lowercase() }
+                SortOrder.Updated -> base.sortedByDescending { it.lastUpdateTime }
+                SortOrder.BackupSize -> base.sortedByDescending { it.dataBytes }
+            }
+        }
+}
+
+data class TransferUiState(
+    val hostApps: List<PackageInfo> = emptyList(),
+    val envApps: Set<String> = emptySet(),
+    val loading: Boolean = true,
+    val query: String = "",
+    val method: TransferMethod = TransferMethod.Apk,
+    val selected: PackageInfo? = null,
+    val showSystem: Boolean = false,
+) {
+    val filtered: List<PackageInfo>
+        get() {
+            val q = query.trim().lowercase()
+            return hostApps
+                .filter { showSystem || !it.isSystem }
+                .filter { q.isEmpty() || it.label.lowercase().contains(q) || it.packageName.contains(q) }
+        }
+}
+
+data class BackupUiState(
+    val loading: Boolean = true,
+    val entries: List<BackupEntry> = emptyList(),
+    val apps: List<PackageInfo> = emptyList(),
+    val includeApk: Boolean = true,
+)
+
+data class SettingsUiState(
+    val settings: TriangoSettings = TriangoSettings.Default,
+    val environment: EnvironmentSnapshot = EnvironmentSnapshot(),
+    val probing: Boolean = true,
+    val message: String? = null,
+)
+
+class AppViewModel(private val graph: AppGraph) : ViewModel() {
+
+    private val _environment = MutableStateFlow(EnvironmentSnapshot())
+    val environment: StateFlow<EnvironmentSnapshot> = _environment.asStateFlow()
+
+    private val _home = MutableStateFlow(HomeUiState())
+    val home: StateFlow<HomeUiState> = _home.asStateFlow()
+
+    private val _transfer = MutableStateFlow(TransferUiState())
+    val transfer: StateFlow<TransferUiState> = _transfer.asStateFlow()
+
+    private val _backup = MutableStateFlow(BackupUiState())
+    val backup: StateFlow<BackupUiState> = _backup.asStateFlow()
+
+    private val _settings = MutableStateFlow(SettingsUiState())
+    val settings: StateFlow<SettingsUiState> = _settings.asStateFlow()
+
+    val jobRunner: JobRunner = graph.jobRunner(viewModelScope)
+    val job: StateFlow<JobState?> = jobRunner.state
+
+    private val _toasts = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val toasts: SharedFlow<String> = _toasts.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            graph.settings.settings.collect { s ->
+                _settings.value = _settings.value.copy(settings = s)
+                _home.value = _home.value.copy(sort = s.sortOrder, showSystem = _home.value.showSystem)
+            }
+        }
+        refreshEnvironment()
+    }
+
+    // ---------------------------------------------------------------- environment
+
+    fun refreshEnvironment() {
+        viewModelScope.launch {
+            _settings.value = _settings.value.copy(probing = true)
+            val snapshot = graph.environment.probe()
+            _environment.value = snapshot
+            _settings.value = _settings.value.copy(environment = snapshot, probing = false)
+            if (!snapshot.rootAccess) {
+                _toasts.emit("Root erişimi yok — Magisk/KernelSU/APatch üzerinden izin verin")
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------- home
+
+    fun loadApps(force: Boolean = false) {
+        if (_home.value.loading.not() && !force && _home.value.apps.isNotEmpty()) return
+        viewModelScope.launch {
+            _home.value = if (force) _home.value.copy(refreshing = true) else _home.value.copy(loading = true)
+            runCatching {
+                val env = graph.packages.environmentPackages(includeSystem = true)
+                val host = graph.packages.hostPackages(includeSystem = true)
+                val usage = graph.packages.measureEnvironmentUsage(env)
+                graph.packages.merge(env, host, usage)
+            }.onSuccess { merged ->
+                _home.value = _home.value.copy(apps = merged, loading = false, refreshing = false, error = null)
+            if (_backup.value.apps.isEmpty()) _backup.value = _backup.value.copy(apps = merged)
+            }.onFailure { t ->
+                _home.value = _home.value.copy(
+                    loading = false,
+                    refreshing = false,
+                    error = t.message ?: "Uygulama listesi alınamadı",
+                )
+            }
+        }
+    }
+
+    fun setQuery(query: String) {
+        _home.value = _home.value.copy(query = query)
+    }
+
+    fun setShowSystem(show: Boolean) {
+        _home.value = _home.value.copy(showSystem = show)
+        graph.settings.update { it.copy(showSystemApps = show) }
+    }
+
+    fun setSort(sort: SortOrder) {
+        _home.value = _home.value.copy(sort = sort)
+        graph.settings.update { it.copy(sortOrder = sort) }
+    }
+
+    // ------------------------------------------------------------------- actions
+
+    fun forceStop(pkg: PackageInfo) = simple("${pkg.label} durduruluyor") {
+        graph.actions.forceStop(pkg)
+    }
+
+    fun clearCache(pkg: PackageInfo) = simple("${pkg.label} önbelleği siliniyor") {
+        graph.actions.clearCache(pkg)
+    }
+
+    fun clearData(pkg: PackageInfo) = simple("${pkg.label} verileri siliniyor") {
+        graph.actions.clearData(pkg)
+    }
+
+    fun uninstall(pkg: PackageInfo) = simple("${pkg.label} kaldırılıyor") {
+        graph.actions.uninstall(pkg).also { if (it.success) loadApps(force = true) }
+    }
+
+    fun exportApk(pkg: PackageInfo) = simple("${pkg.label} APK dışa aktarılıyor") {
+        graph.actions.exportApk(pkg)
+    }
+
+    fun launch(pkg: PackageInfo, fullscreen: Boolean = true) = simple("${pkg.label} başlatılıyor") {
+        if (fullscreen) {
+            val r = graph.fullscreen.launchFullscreen(pkg.packageName)
+            ActionResult(r.success, if (r.success) "${pkg.label} tam ekran başlatıldı" else r.message, r.detail)
+        } else {
+            val r = graph.fullscreen.plainLaunch(pkg.packageName)
+            ActionResult(r.success, if (r.success) "${pkg.label} başlatıldı" else r.message)
+        }
+    }
+
+    /** Applies / clears the persistent immersive fix for legacy apps. */
+    fun toggleFullscreenFix(enabled: Boolean) {
+        graph.settings.update { it.copy(autoFullscreenLegacy = enabled) }
+        viewModelScope.launch {
+            val result = if (enabled) {
+                graph.fullscreen.applyStickyForWindow()
+            } else {
+                graph.fullscreen.clearImmersive()
+            }
+            _toasts.emit(result.message)
+        }
+    }
+
+    fun clearImmersive() {
+        viewModelScope.launch {
+            val r = graph.fullscreen.clearImmersive()
+            _toasts.emit(r.message)
+        }
+    }
+
+    private fun simple(label: String, block: suspend () -> ActionResult) {
+        viewModelScope.launch {
+            _toasts.emit(label)
+            val result = runCatching { block() }.getOrElse {
+                ActionResult(false, label + " başarısız", it.message.orEmpty())
+            }
+            _toasts.emit(if (result.success) result.message else "${result.message}: ${result.detail}")
+            refreshEnvironment()
+        }
+    }
+
+    // ------------------------------------------------------------------ transfer
+
+    fun loadTransferCandidates() {
+        viewModelScope.launch {
+            _transfer.value = _transfer.value.copy(loading = true)
+            val host = runCatching { graph.packages.hostPackages(includeSystem = true) }.getOrDefault(emptyList())
+            val env = runCatching { graph.packages.environmentPackages(includeSystem = true) }
+                .getOrDefault(emptyList())
+                .map { it.packageName }
+                .toSet()
+            _transfer.value = _transfer.value.copy(hostApps = host, envApps = env, loading = false)
+        }
+    }
+
+    fun setTransferQuery(q: String) {
+        _transfer.value = _transfer.value.copy(query = q)
+    }
+
+    fun setTransferMethod(method: TransferMethod) {
+        _transfer.value = _transfer.value.copy(method = method)
+    }
+
+    fun setTransferShowSystem(show: Boolean) {
+        _transfer.value = _transfer.value.copy(showSystem = show)
+    }
+
+    fun selectTransferTarget(pkg: PackageInfo?) {
+        _transfer.value = _transfer.value.copy(selected = pkg)
+    }
+
+    fun startTransfer(pkg: PackageInfo, method: TransferMethod) {
+        val steps = graph.transfer.steps(method)
+        jobRunner.run(
+            title = "Aktarım: ${pkg.label}",
+            subtitle = if (method == TransferMethod.Apk) "APK yöntemi" else "Ana sistem yöntemi",
+            steps = steps,
+        ) {
+            graph.transfer.transfer(pkg, method, this)
+            loadTransferCandidates()
+            loadApps(force = true)
+            "Aktarım tamamlandı"
+        }
+    }
+
+    // -------------------------------------------------------------------- backup
+
+    fun loadBackups() {
+        viewModelScope.launch {
+            _backup.value = _backup.value.copy(loading = true)
+            val entries = runCatching { graph.backups.list() }.getOrDefault(emptyList())
+            val apps = _home.value.apps
+            _backup.value = _backup.value.copy(entries = entries, apps = apps, loading = false)
+        }
+    }
+
+    fun backupApp(pkg: PackageInfo) {
+        val includeApk = _backup.value.includeApk
+        val steps = listOf(
+            "Klasör hazırlanıyor",
+            "Veri arşivleniyor",
+            "APK kopyalanıyor",
+            "Bütünlük ve meta",
+            "Tamamlandı",
+        )
+        jobRunner.run(
+            title = "Yedek: ${pkg.label}",
+            subtitle = pkg.packageName,
+            steps = steps,
+        ) {
+            val entry = graph.backups.backup(pkg, includeApk, this)
+            loadBackups()
+            "Yedek hazır: " + com.triango.mualiy.larp.arm.core.shell.Shell.humanBytes(entry.sizeBytes)
+        }
+    }
+
+    fun restoreBackup(entry: BackupEntry, pkg: PackageInfo) {
+        jobRunner.run(
+            title = "Geri yükleme: ${entry.label}",
+            subtitle = entry.archivePath,
+            steps = listOf("Uygulama durduruluyor", "Hedef denetleniyor", "Arşiv açılıyor", "Sahiplik onarımı", "Doğrulama"),
+        ) {
+            graph.backups.restore(entry, pkg, this)
+            loadApps(force = true)
+            "Geri yükleme tamamlandı"
+        }
+    }
+
+    fun deleteBackup(entry: BackupEntry) {
+        viewModelScope.launch {
+            val ok = graph.backups.delete(entry)
+            _toasts.emit(if (ok) "Yedek silindi" else "Yedek silinemedi")
+            loadBackups()
+        }
+    }
+
+    fun setIncludeApk(include: Boolean) {
+        _backup.value = _backup.value.copy(includeApk = include)
+    }
+
+    // ------------------------------------------------------------------ settings
+
+    fun updateSettings(transform: (TriangoSettings) -> TriangoSettings) {
+        graph.settings.update(transform)
+        _settings.value = _settings.value.copy(settings = graph.settings.settings.value)
+    }
+
+    fun setThemeMode(mode: com.triango.mualiy.larp.arm.core.settings.ThemeMode) =
+        updateSettings { it.copy(themeMode = mode) }
+
+    fun setDynamicColor(enabled: Boolean) = updateSettings { it.copy(dynamicColor = enabled) }
+
+    fun setAccent(accent: com.triango.mualiy.larp.arm.ui.theme.TriangoAccent) =
+        updateSettings { it.copy(accent = accent) }
+
+    fun setUseChroot(enabled: Boolean) {
+        updateSettings { it.copy(useChroot = enabled) }
+        refreshEnvironment()
+    }
+
+    fun setAutoFullscreen(enabled: Boolean) = toggleFullscreenFix(enabled)
+
+    fun setBackupRoot(path: String) = updateSettings { it.copy(backupRoot = path) }
+
+    fun runDiagnostics() {
+        viewModelScope.launch {
+            _settings.value = _settings.value.copy(probing = true)
+            val snapshot = graph.environment.probe()
+            _environment.value = snapshot
+            _settings.value = _settings.value.copy(environment = snapshot, probing = false)
+            _toasts.emit(
+                if (snapshot.ready) "Ortam hazır: ${snapshot.rootManager}, API ${snapshot.environmentApiLevel}"
+                else "Ortam hazır değil: ${snapshot.notes.firstOrNull() ?: "kök dizin yok"}",
+            )
+        }
+    }
+
+    fun toast(message: String) {
+        viewModelScope.launch { _toasts.emit(message) }
+    }
+}
+
