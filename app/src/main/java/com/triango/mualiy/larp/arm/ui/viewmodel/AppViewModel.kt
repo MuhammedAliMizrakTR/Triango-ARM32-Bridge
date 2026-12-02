@@ -212,7 +212,7 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
         graph.settings.update { it.copy(autoFullscreenLegacy = enabled) }
         viewModelScope.launch {
             val result = if (enabled) {
-                graph.fullscreen.applyStickyForWindow()
+                graph.fullscreen.applyPersistentImmersive()
             } else {
                 graph.fullscreen.clearImmersive()
             }
