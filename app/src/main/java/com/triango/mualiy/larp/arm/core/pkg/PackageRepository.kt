@@ -176,7 +176,7 @@ class PackageRepository(
             firstInstall = info.firstInstallTime
             lastUpdate = info.lastUpdateTime
             minSdk = info.applicationInfo?.minSdkVersion ?: 0
-            abi = info.applicationInfo?.primaryCpuAbi.orEmpty()
+            abi = primaryAbi(info.applicationInfo)
         }
         return PackageInfo(
             packageName = ai.packageName,
@@ -188,7 +188,7 @@ class PackageRepository(
             uid = ai.uid,
             apkPaths = apkPaths(ai),
             lastUpdateTime = lastUpdate,
-            abi = abi.ifBlank { ai.nativeLibraryDir?.substringAfterLast('/').orEmpty() },
+            abi = abi.ifBlank { primaryAbi(ai) },
             minSdk = minSdk,
             targetSdk = ai.targetSdkVersion,
             installedSince = firstInstall,
@@ -196,6 +196,21 @@ class PackageRepository(
             inHost = true,
             isProtected = isProtected(ai.packageName),
         )
+    }
+
+    /**
+     * `ApplicationInfo.primaryCpuAbi` is not part of the public SDK on recent
+     * API levels, so fall back to the native library directory (…/lib/arm) and
+     * finally to the device ABI list.
+     */
+    private fun primaryAbi(ai: ApplicationInfo?): String {
+        if (ai == null) return ""
+        runCatching {
+            val field = ApplicationInfo::class.java.getField("primaryCpuAbi")
+            (field.get(ai) as? String)?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        ai.nativeLibraryDir?.substringAfterLast('/')?.takeIf { it.isNotBlank() }?.let { return it }
+        return ""
     }
 
     private fun apkPaths(ai: ApplicationInfo): List<String> {
