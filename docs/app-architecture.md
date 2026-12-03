@@ -161,3 +161,48 @@ gerçek simgeyi `Dispatchers.IO` üzerinde yükler ve süreç içi `iconCache`'t
 `prewarmIcons` liste yüklendikten sonra tüm paketleri 32'lik parçalar hâlinde önceden
 çözer, böylece kaydırma sırasında harf avatarına düşülmez. Simge çözülemezse (yalnızca
 ortamda kurulu paket, kaldırılmış ana sistem uygulaması) `AppAvatar` yedeği kullanılır.
+
+## 32-bit köprüsü (v2.2) — çekirdek desteği olmadan arm32 çalıştırma
+
+SM-S948B gibi cihazlarda `execve()` bir EM_ARM ELF'i **ENOEXEC** ile reddeder:
+Oryon çekirdekleri AArch32 EL0 içermez. Bu bir "ayar" değil, donanım/çekirdek
+sınırıdır; `setprop` ile açılamaz, LKM ile yamanmadan çekirdeğe eklenemez.
+
+Triango bu yüzden yürütmeyi **kullanıcı alanına** taşır:
+
+```
+ arm32 ELF  ──► t32_linux_run_file()          (engine/linux_proc.c)
+                  ├─ ELF32 doğrulama (EM_ARM)
+                  ├─ PT_LOAD → düşük 4 GB konuk alanı
+                  ├─ Linux süreç yığını: argc/argv/envp/auxv
+                  └─ yorumlayıcı + AArch64 JIT döngüsü
+                          └─ SVC #0 ──► t32_linux_dispatch()   (engine/linux_abi.c)
+                                          write/read/open/stat64/mmap2/brk/…
+```
+
+Ölçülebilir kanıt: `app/src/main/assets/triango_probe32` (126 bayt, `write(1,…)` +
+`exit(0)`) cihazda çekirdek tarafından reddedilirken, aynı dosya motor tarafından
+çalıştırılıp `triango32` çıktısını veriyor. Bu test CI'da her derlemede koşar:
+
+```bash
+make -C nativebridge elf-run-test    # triango32-exec: PASS
+make -C nativebridge linux-abi-test  # open/write/read/stat64/uname/exit
+make -C nativebridge engine-test     # 110/110 (JIT + yorumlayıcı)
+```
+
+### Desteklenen / desteklenmeyen (dürüst tablo)
+
+| | Durum |
+|---|---|
+| Statik arm32 ELF (ET_EXEC / PIE ET_DYN), ARM + Thumb-2 + VFP | ✅ çalışır |
+| Linux syscall ABI: dosya G/Ç, stat, mmap2, brk, uname, saat, exit | ✅ |
+| arm32 **paylaşımlı kütüphane** (`libfoo.so` + `ld-linux.so`) | ⏳ sonraki aşama (`t32_elf_load` hazır, dinamik bağlayıcı yok) |
+| İş parçacığı (`clone`), süreç oluşturma, `ioctl` | ❌ açıkça `ENOSYS`/`ENOTTY` |
+| Grafik/GUI, JNI köprüsü, GPU | ❌ kapsam dışı |
+
+Yani: **arm32 komut satırı araçları ve statik ikili dosyalar bu cihazda artık
+çalışıyor.** Play Store'dan kurulan 32-bit *Android uygulamaları* ise native
+kütüphanelerinin yanı sıra Android çalışma zamanına (binder, JNI, SurfaceFlinger)
+ihtiyaç duyar; bu, Tango/Mango gibi projelerin yıllar süren işidir ve bu depoda
+henüz yok. Bu ayrımı UI'da da yazıyoruz — "köprü etkin" demek "her 32-bit APK
+açılır" demek değil.

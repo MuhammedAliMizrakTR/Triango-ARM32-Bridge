@@ -48,7 +48,12 @@ Uygulama **hiçbir zaman** `/system` altına yazmaz, özellik (`setprop`) deği�
 zygote'a dokunmaz ve çekirdek modülü yüklemez. Tek istediği root erişimidir; root
 erişimi kaldırıldığında uygulama yalnızca teşhis gösterir.
 
-**32-bit gerçekten çalışıyor mu?** Cihazın `abilist32` gibi özelliklerine güvenilmez
+**32-bit gerçekten çalışıyor mu?** İki ayrı yol var ve uygulama ikisini de dener:
+çekirdeğin kendisi (AArch32 varsa) ve **Triango motoru** — arm32 ELF'i düşük 4 GB
+konuk alanına yükleyip yorumlayıcı/AArch64 JIT ile çalıştıran, syscall'ları
+kullanıcı alanında taklit eden katman. SM-S948B gibi AArch32'siz çekirdeklerde
+birincisi başarısız olur, ikincisi **aynı ELF'i çalıştırır** (kanıt: `make -C
+nativebridge elf-run-test`). Cihazın `abilist32` gibi özelliklerine güvenilmez
 (SM-S948B gibi 64-bit-only cihazlar bayat değer bildirebilir). Uygulama, APK içinde
 taşıdığı 126 baytlık statik ARM32 ELF'i (`assets/triango_probe32`) `/data/local/tmp`
 altına kopyalayıp **fiilen çalıştırır**; yalnızca yazdığı `triango32` işaretini görürse
@@ -158,6 +163,7 @@ native hızdadır.
 | Cihaz uygulama listesi + gerçek simgeler + 32-bit filtresi | ✅ |
 | APK seçici (SAF, çoklu dosya) | ✅ |
 | APK / APK + veri aktarımı, yedekleme, tam ekran | ✅ |
+| **arm32 çalıştırma motoru** (`nativebridge/engine` → `libtriango32.so`, JNI) | ✅ statik ELF + Linux ABI |
 | Çekirdek modülü, NativeBridge, `/system` yazımı | ❌ kaldırıldı (legacy) |
 
 ### Legacy bileşen durumu (v1.2.2-b — arşiv)
