@@ -170,7 +170,7 @@ int32_t t32_linux_dispatch(t32_cpu *c, uint32_t nr, uint32_t a0, uint32_t a1,
 			   uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5)
 {
 	t32_space *mem = c->mem;
-	int fd, hfd, r;
+	int hfd, r;
 	char path[512];
 	uint8_t *p;
 

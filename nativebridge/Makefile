@@ -19,7 +19,7 @@ ENGINE_SRCS := engine/mem32.c engine/shims.c engine/arm32_cpu.c \
 	       engine/jit.c engine/jit_x64.c engine/jit_a64.c \
 	       engine/triango_engine.c
 
-.PHONY: all lib test engine engine-test elf-run-test clean
+.PHONY: all lib test engine engine-test elf-run-test linux-abi-test clean
 
 all: lib
 
@@ -70,6 +70,14 @@ $(BUILD)/test_run_elf: engine/tests/test_run_elf.c \
 		$(filter-out engine/triango_engine.c,$(ENGINE_SRCS)) | $(BUILD)
 	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ engine/tests/test_run_elf.c \
 		$(filter-out engine/triango_engine.c,$(ENGINE_SRCS)) -lpthread -lm
+
+$(BUILD)/test_linux_abi: engine/tests/test_linux_abi.c \
+		$(filter-out engine/triango_engine.c,$(ENGINE_SRCS)) | $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ engine/tests/test_linux_abi.c \
+		$(filter-out engine/triango_engine.c,$(ENGINE_SRCS)) -lpthread -lm
+
+linux-abi-test: $(BUILD)/test_linux_abi
+	./$(BUILD)/test_linux_abi
 
 elf-run-test: $(BUILD)/test_run_elf
 	./$(BUILD)/test_run_elf ../app/src/main/assets/triango_probe32
