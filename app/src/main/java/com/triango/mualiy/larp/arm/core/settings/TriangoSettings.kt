@@ -28,6 +28,17 @@ data class TriangoSettings(
     val downloadDir: String = DEFAULT_ROOT + "/images",
     /** Run `post-install` automatically right after a successful download. */
     val autoInstall: Boolean = true,
+    /**
+     * Continue a half-finished setup automatically (on app start or when the
+     * user comes back to the home screen): download → extract → place → verify
+     * without pressing anything again.  Only ever `true` once the user has
+     * pressed **Kur** at least once.
+     */
+    val autoResume: Boolean = false,
+    /** Finish any pending setup from an already downloaded image on start. */
+    val autoFinishFromCache: Boolean = true,
+    /** Keep the CPU awake while the (long) download and extraction run. */
+    val keepAwake: Boolean = true,
     /** Last successful runtime install (millis); 0 = never. */
     val runtimeInstalledAt: Long = 0L,
     /** SHA-256 of the installed image zip, for integrity re-check. */

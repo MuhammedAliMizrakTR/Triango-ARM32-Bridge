@@ -113,6 +113,7 @@ fun TriangoRoot(viewModel: AppViewModel) {
                     state = home,
                     environment = environment,
                     runtimeVariant = settingsState.settings.runtimeVariant,
+                    job = job,
                     onVariant = viewModel::setRuntimeVariant,
                     onInstallRuntime = { viewModel.installRuntime(settingsState.settings.runtimeVariant) },
                     onReinstallFromCache = viewModel::reinstallRuntimeFromCache,

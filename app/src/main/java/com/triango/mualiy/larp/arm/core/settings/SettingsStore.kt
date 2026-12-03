@@ -34,6 +34,9 @@ class SettingsStore(context: Context) {
             runtimeImageUrl = prefs.getString(KEY_IMAGE_URL, d.runtimeImageUrl)!!,
             downloadDir = prefs.getString(KEY_DOWNLOAD_DIR, d.downloadDir)!!,
             autoInstall = prefs.getBoolean(KEY_AUTO_INSTALL, d.autoInstall),
+            autoResume = prefs.getBoolean(KEY_AUTO_RESUME, d.autoResume),
+            autoFinishFromCache = prefs.getBoolean(KEY_AUTO_CACHE, d.autoFinishFromCache),
+            keepAwake = prefs.getBoolean(KEY_KEEP_AWAKE, d.keepAwake),
             runtimeInstalledAt = prefs.getLong(KEY_INSTALLED_AT, d.runtimeInstalledAt),
             runtimeSha256 = prefs.getString(KEY_SHA, d.runtimeSha256)!!,
         )
@@ -56,6 +59,9 @@ class SettingsStore(context: Context) {
             putString(KEY_IMAGE_URL, next.runtimeImageUrl)
             putString(KEY_DOWNLOAD_DIR, next.downloadDir)
             putBoolean(KEY_AUTO_INSTALL, next.autoInstall)
+            putBoolean(KEY_AUTO_RESUME, next.autoResume)
+            putBoolean(KEY_AUTO_CACHE, next.autoFinishFromCache)
+            putBoolean(KEY_KEEP_AWAKE, next.keepAwake)
             putLong(KEY_INSTALLED_AT, next.runtimeInstalledAt)
             putString(KEY_SHA, next.runtimeSha256)
         }
@@ -76,6 +82,9 @@ class SettingsStore(context: Context) {
         const val KEY_IMAGE_URL = "runtime_image_url"
         const val KEY_DOWNLOAD_DIR = "download_dir"
         const val KEY_AUTO_INSTALL = "auto_install"
+        const val KEY_AUTO_RESUME = "auto_resume"
+        const val KEY_AUTO_CACHE = "auto_finish_cache"
+        const val KEY_KEEP_AWAKE = "keep_awake"
         const val KEY_INSTALLED_AT = "runtime_installed_at"
         const val KEY_SHA = "runtime_sha256"
     }

@@ -115,6 +115,11 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
             }
         }
         refreshEnvironment()
+        viewModelScope.launch {
+            // Give the first probe a moment, then continue an interrupted setup.
+            kotlinx.coroutines.delay(1_500)
+            autoResumeSetup()
+        }
     }
 
     // ---------------------------------------------------------------- environment
@@ -323,38 +328,90 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
     /** One-tap: download + verify + extract + place the Android 13 32-bit runtime. */
     fun installRuntime(variant: RuntimeVariant) {
         graph.settings.update {
-            it.copy(runtimeVariant = variant, runtimeImageUrl = variant.armUrl)
+            it.copy(
+                runtimeVariant = variant,
+                runtimeImageUrl = variant.armUrl,
+                autoResume = true,
+            )
         }
+        runInstallerJob(variant, auto = false)
+    }
+
+    /**
+     * The "user pressed nothing" path: if a previous setup was interrupted (or
+     * the image is already on disk), continue it without asking again.
+     *
+     * Called from `init` and whenever the app returns to the foreground, so a
+     * killed process — the launcher, a reboot, a dead battery — never leaves the
+     * user with a half-installed environment.
+     */
+    fun autoResumeSetup() {
+        if (jobRunner.isBusy) return
+        val s = graph.settings.settings.value
+        val env = _environment.value
+        if (env.ready) return
+        val hasCachedImage = cachedImageBytes() > 0
+        if (!s.autoResume && !(s.autoFinishFromCache && hasCachedImage)) return
+        if (env.runtimeInstalled && !hasCachedImage) return
+        runInstallerJob(s.runtimeVariant, auto = true)
+    }
+
+    private fun cachedImageBytes(): Long {
+        val dir = java.io.File(graph.settings.settings.value.downloadDir)
+        return dir.listFiles()?.filter { it.name.endsWith(".zip") }?.sumOf { it.length() } ?: 0L
+    }
+
+    private fun runInstallerJob(variant: RuntimeVariant, auto: Boolean) {
+        val steps = graph.installer.steps
         jobRunner.run(
-            title = "Android 13 32-bit ortamı kuruluyor",
-            subtitle = variant.label,
-            steps = graph.installer.steps,
+            title = if (auto) "Kurulum sürüyor" else "Android 13 32-bit ortamı kuruluyor",
+            subtitle = if (auto) "Kaldığı yerden devam ediyor" else variant.label,
+            steps = steps,
         ) {
-            graph.installer.install(variant, this) { bytes, total, _ ->
-                // Progress is surfaced through the step detail + log by the caller.
-                if (total > 0) {
-                    val pct = (bytes * 100 / total).toInt()
-                    if (pct % 5 == 0) log("indiriliyor … $pct %")
+            val session = this
+            val wake = acquireWakeLock()
+            try {
+                // The installer advances the step labels itself; the callback is
+                // only used to keep a coarse log line for very long downloads.
+                val result = graph.installer.install(variant, session) { bytes, total, _ ->
+                    if (total > 0 && bytes > 0 && bytes % (64L * 1024 * 1024) < (256L * 1024)) {
+                        session.log("${bytes / (1024 * 1024)} / ${total / (1024 * 1024)} MB")
+                    }
                 }
+                graph.settings.update {
+                    it.copy(runtimeInstalledAt = System.currentTimeMillis(), autoResume = false)
+                }
+                refreshEnvironment()
+                loadApps(force = true)
+                result
+            } finally {
+                wake?.let { runCatching { it.release() } }
             }
-            graph.settings.update {
-                it.copy(runtimeInstalledAt = System.currentTimeMillis())
-            }
-            refreshEnvironment()
-            loadApps(force = true)
-            "Android 13 32-bit ortam hazır"
         }
+    }
+
+    /** Keeps the CPU alive through the download; Wi-Fi drops when the phone sleeps. */
+    private fun acquireWakeLock(): android.os.PowerManager.WakeLock? {
+        if (!graph.settings.settings.value.keepAwake) return null
+        return runCatching {
+            val pm = graph.context.getSystemService(android.os.PowerManager::class.java)
+            pm?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "Triango:setup")?.apply {
+                setReferenceCounted(false)
+                acquire(45 * 60 * 1000L)
+            }
+        }.getOrNull()
     }
 
     fun reinstallRuntimeFromCache() {
         jobRunner.run(
             title = "Yeniden kurulum",
             subtitle = "İndirilen imajdan",
-            steps = listOf("Arşiv açılıyor", "Sistem yerleştiriliyor", "Userland hazırlanıyor"),
+            steps = graph.installer.steps,
         ) {
-            graph.installer.reinstallFromCache(this)
+            val result = graph.installer.reinstallFromCache(this)
             refreshEnvironment()
-            "Yeniden kuruldu"
+            loadApps(force = true)
+            result
         }
     }
 

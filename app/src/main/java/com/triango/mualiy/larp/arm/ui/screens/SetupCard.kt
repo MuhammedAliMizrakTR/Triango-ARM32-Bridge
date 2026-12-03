@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.triango.mualiy.larp.arm.core.env.EnvironmentSnapshot
+import com.triango.mualiy.larp.arm.core.model.JobState
 import com.triango.mualiy.larp.arm.core.settings.RuntimeVariant
 import com.triango.mualiy.larp.arm.ui.components.StatusPill
 import com.triango.mualiy.larp.arm.ui.components.Tone
@@ -44,6 +46,7 @@ import com.triango.mualiy.larp.arm.ui.components.Tone
 fun SetupCard(
     environment: EnvironmentSnapshot,
     variant: RuntimeVariant,
+    job: JobState? = null,
     onVariant: (RuntimeVariant) -> Unit,
     onInstall: () -> Unit,
     onReinstallFromCache: () -> Unit,
@@ -52,6 +55,9 @@ fun SetupCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val needsSetup = !environment.ready
+    // Only the installer job belongs in this card; transfers and backups have
+    // their own sheet.
+    val setupJob = job?.takeIf { it.running && it.steps.size >= 5 && it.title.contains("Kur", ignoreCase = true) }
     val rootOk = environment.rootAccess
     val canRun32 = environment.canRun32Bit
 
@@ -94,12 +100,36 @@ fun SetupCard(
                         color = scheme.onSurfaceVariant,
                     )
                 }
-                if (needsSetup) {
+                if (setupJob != null) {
+                    StatusPill("kuruluyor", Tone.Accent)
+                } else if (needsSetup) {
                     Button(onClick = onInstall, enabled = rootOk) {
                         Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text("Kur")
                     }
+                }
+            }
+
+            if (setupJob != null) {
+                val done = setupJob.steps.count { it.state == com.triango.mualiy.larp.arm.core.model.StepState.Done }
+                val current = setupJob.steps.getOrNull(done)
+                LinearProgressIndicator(
+                    progress = { done.toFloat() / setupJob.steps.size.coerceAtLeast(1) },
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)),
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        current?.label ?: "Tamamlanıyor",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "${done + 1}/${setupJob.steps.size}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
                 }
             }
 

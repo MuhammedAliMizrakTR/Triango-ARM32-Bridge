@@ -22,17 +22,25 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val graph = (application as TriangoApp).graph
+        var appVm: AppViewModel? = null
         val factory = viewModelFactory {
             initializer { AppViewModel(graph) }
         }
 
         setContent {
             val vm: AppViewModel = viewModel(factory = factory)
+            appVm = vm
             val settings by vm.settings.collectAsStateWithLifecycle()
             TriangoTheme(settings = settings.settings) {
                 TriangoRoot(viewModel = vm)
             }
         }
     }
-}
 
+    override fun onResume() {
+        super.onResume()
+        // Coming back to the app (or starting it) continues an interrupted
+        // setup by itself; nothing is left half installed.
+        appVm?.autoResumeSetup()
+    }
+}

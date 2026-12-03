@@ -24,6 +24,9 @@ import com.triango.mualiy.larp.arm.core.transfer.AppTransfer
  */
 class AppGraph(app: Application) {
 
+    /** Application context, for services that need it outside a composable. */
+    val context: Application = app
+
     val settings = SettingsStore(app)
 
     val shell = RootShell()

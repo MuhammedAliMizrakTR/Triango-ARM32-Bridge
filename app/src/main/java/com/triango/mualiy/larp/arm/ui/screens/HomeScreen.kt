@@ -68,6 +68,7 @@ fun HomeScreen(
     state: HomeUiState,
     environment: EnvironmentSnapshot,
     runtimeVariant: com.triango.mualiy.larp.arm.core.settings.RuntimeVariant,
+    job: com.triango.mualiy.larp.arm.core.model.JobState?,
     backups: Set<String>,
     onVariant: (com.triango.mualiy.larp.arm.core.settings.RuntimeVariant) -> Unit,
     onInstallRuntime: () -> Unit,
@@ -120,6 +121,7 @@ fun HomeScreen(
             SetupCard(
                 environment = environment,
                 variant = runtimeVariant,
+                job = job,
                 onVariant = onVariant,
                 onInstall = onInstallRuntime,
                 onReinstallFromCache = onReinstallFromCache,
