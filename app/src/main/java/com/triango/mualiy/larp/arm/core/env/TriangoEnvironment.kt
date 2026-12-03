@@ -116,11 +116,18 @@ class EnvironmentProbe(
         val notes = buildList {
             if (!rootfsOk) add("Triango kök dizini ($rootfs) bulunamadı; kurulum gerekli.")
             else if (!runtimeInstalled) add("Android 13 32-bit userland henüz kurulmadı.")
+            if (runtimeInstalled && envApi > 0) {
+                add("Ortam hazır: Android $envApi · armeabi-v7a kullanıcı alanı.")
+            }
             if (runtimeInstalled && envApi != 0 && envApi != 33) {
                 add("Ortam API $envApi bildiriyor, hedef Android 13 (API 33).")
             }
             if (native32.status == Native32Status.Unsupported) {
-                add("Çekirdek 32-bit ELF çalıştırmıyor (CONFIG_COMPAT yok); yalnızca 64-bit uygulamalar çalışır.")
+                add(
+                    "Bu cihazın çekirdeği 32-bit ARM kodu yürütemiyor (gerçek ELF testi başarısız): " +
+                        "stok hâlde arm32 uygulama çalışmaz. Triango 32-bit kullanıcı alanını kurar ve " +
+                        "yönetir; yürütme çekirdek tarafından reddedilirse uygulamalar açılmaz.",
+                )
             }
             if (native32.status == Native32Status.Unknown) {
                 add("32-bit testi tamamlanamadı: ${native32.detail}")
