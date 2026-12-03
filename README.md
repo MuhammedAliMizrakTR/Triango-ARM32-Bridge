@@ -1,8 +1,8 @@
 # Triango — ARM32 Bridge
 
-> **TR —** Qualcomm/Oryon tabanlı yeni nesil yonga setlerinde (Snapdragon 8 Elite, **8 Elite Gen 5 / SM8850** …) tamamen kaldırılan **Arm32 / AArch32** çalıştırma desteğini geri kazandırmayı amaçlayan açık kaynak köprü projesi. Dağıtım ve yönetim hedefi: **KernelSU — BakaSU LKM Jailbreak Mode** (kilitli bootloader, ksud late-load). İlk hedef cihaz: **Samsung Galaxy S26 Ultra (m3q)**.
+> **TR —** Qualcomm Oryon tabanlı yeni nesil yonga setlerinde (Snapdragon 8 Elite, **8 Elite Gen 5 / SM8850** …) tamamen kaldırılan **Arm32 / AArch32** çalıştırma desteğini geri kazandırmayı amaçlayan açık kaynak köprü projesi. Teslimat biçimi: **çekirdeğe dokunmayan, root seviyesinde tek bir Android uygulaması** (`com.triango.mualiy.larp.arm`). İlk hedef cihaz: **Samsung Galaxy S26 Ultra (m3q)**.
 >
-> **EN —** An open-source bridge that brings back **Arm32 (AArch32) execution** on Qualcomm SoCs that dropped it (Oryon: Snapdragon 8 Elite / 8 Elite Gen 5). Designed to be deployed and managed under **KernelSU — BakaSU in LKM Jailbreak Mode** (locked bootloader, ksud late-load). Primary target device: **Samsung Galaxy S26 Ultra (m3q)**.
+> **EN —** An open-source bridge that brings back **Arm32 (AArch32) execution** on Qualcomm SoCs that dropped it (Oryon: Snapdragon 8 Elite / 8 Elite Gen 5). Delivered as **one neutral Android app** (`com.triango.mualiy.larp.arm`) — no kernel module, no `/system` writes. Primary target device: **Samsung Galaxy S26 Ultra (m3q)**.
 
 ---
 
@@ -14,34 +14,48 @@ Snapdragon 8 Elite (SM8750) ve 8 Elite Gen 5 (SM8850) ile Qualcomm, Oryon CPU ç
 - 32-bit ELF'ler `execve`'de **ENOEXEC** alır — donanım AArch32 talimat setini yürütemez.
 - Samsung Galaxy S26 Ultra kutudan **"Apps: 64-bit only"** çıkar (bkz. `docs/device-s26-ultra.md`).
 
-Triango bu boşluğu **kullanıcı alanı çeviri/emülasyon köprüsü + ince bir çekirdek LKM** ile kapatır: 32-bit ARM ELF'ler yakalanır, AArch64 köprüsüne devredilir ve bir motor (v0.1: `qemu-arm` user-mode; gelecek: Triango JIT) üzerinden çalıştırılır.
+Triango bu boşluğu **cihaza dokunmayan bir yaklaşımla** kapatır: 64-bit çekirdeği değiştirmek yerine **`chroot` ile ayrılmış tam bir Android 13 (API 33) 32-bit kullanıcı alanı** içinde çalıştırılır. İmaj, LineageOS 20'nin `waydroid_arm` yapısıdır — `system/bin/linker` dahil eksiksiz bir `armeabi-v7a` Android userland'i içerir. Uygulama bu imajı indirir, doğrular, `/data/local/triango` altına yerleştirir ve tüm `pm`/`am` çağrılarını bu kök dizine yönlendirir.
 
-Qualcomm's Oryon cores (Snapdragon 8 Elite / 8 Elite Gen 5) have **no AArch32 EL0 support at all**. Triango closes the gap with a userspace translation/emulation bridge plus a thin kernel LKM: Arm32 ELFs are intercepted and executed through an engine (v0.1: `qemu-arm` user-mode; future: Triango JIT).
+Qualcomm's Oryon cores (Snapdragon 8 Elite / 8 Elite Gen 5) have **no AArch32 EL0 support at all**. Triango works around this without touching the device: a complete **32-bit Android 13 (API 33) userland** — LineageOS 20's `waydroid_arm` image — is installed under `/data/local/triango` and entered through `chroot`, so `pm`/`am` manage exactly that world.
 
 ## Nasıl çalışır? / How it works
 
 ```
- execve("oyun32", ...)                         (arm32 ELF, EM_ARM)
+ Kullanıcı "Kur" düğmesine basar                     (tek dokunuş)
         │
         ▼
- ┌─────────────────────────────┐
- │ triango_bridge.ko  (LKM)    │  yüksek öncelikli linux_binfmt
- │ ELF32+EM_ARM yakalama       │  (insert_binfmt — binfmt_elf'den önce)
- └──────────────┬──────────────┘
-                │ argv: [bridge, /path/oyun32, orig_argv0, args…]
-                ▼
- ┌─────────────────────────────┐
- │ triango-bridge  (AArch64)   │  ELF doğrulama, sysroot32 hazırlama,
- │                             │  motor seçimi
- └──────────────┬──────────────┘
-                ▼
- ┌─────────────────────────────┐
- │ engine: qemu-arm (v0.1)     │  arm32 user-mode emülasyon
- │ engine: triango-jit (v0.2+) │  arm32→arm64 yeniden derleyici
- └─────────────────────────────┘
+ ┌───────────────────────────────────────────────┐
+ │ RuntimeInstaller (uygulama içi, root kabuk)   │
+ │ 1 indir  LineageOS 20 / Android 13 · waydroid_arm
+ │ 2 doğrula ZIP + SHA-256 + system.img          │
+ │ 3 aç     unzip / toybox unzip                 │
+ │ 4 yerleştir  loop mount → /data/local/triango │
+ │ 5 hazırla  data/dev/proc/sys, linker denetimi │
+ │ 6 doğrula  chroot … getprop ro.build.version.sdk
+ └───────────────────┬───────────────────────────┘
+                     ▼
+ /data/local/triango/  ← 32-bit Android 13 chroot
+   system/ data/ dev/ proc/ sys/ tmp/ backups/
+                     ▲
+                     │ pm install / am start (chroot içinde)
+ ┌───────────────────┴───────────────────────────┐
+ │ Uygulama: listele · aktar · yedekle · başlat  │
+ │ 32-bit kanıtı: assets/triango_probe32 (ELF32) │
+ └───────────────────────────────────────────────┘
 ```
 
-Ayrıntılı mimari: [`docs/architecture.md`](docs/architecture.md)
+Uygulama **hiçbir zaman** `/system` altına yazmaz, özellik (`setprop`) değiştirmez,
+zygote'a dokunmaz ve çekirdek modülü yüklemez. Tek istediği root erişimidir; root
+erişimi kaldırıldığında uygulama yalnızca teşhis gösterir.
+
+**32-bit gerçekten çalışıyor mu?** Cihazın `abilist32` gibi özelliklerine güvenilmez
+(SM-S948B gibi 64-bit-only cihazlar bayat değer bildirebilir). Uygulama, APK içinde
+taşıdığı 126 baytlık statik ARM32 ELF'i (`assets/triango_probe32`) `/data/local/tmp`
+altına kopyalayıp **fiilen çalıştırır**; yalnızca yazdığı `triango32` işaretini görürse
+"32-bit çalışıyor" der. Aksi durumda "32-bit yok" olarak raporlar.
+
+Ayrıntılar: [`docs/app-architecture.md`](docs/app-architecture.md) ·
+[`docs/neutral-cutover.md`](docs/neutral-cutover.md)
 
 ## Hedef cihaz / Target device
 
@@ -59,49 +73,48 @@ Diğer 64-bit-only Qualcomm cihazlar (SM8750/SM8850 tabanlı OnePlus, Xiaomi, Pi
 ## Depo düzeni / Repository layout
 
 ```
-kernel/triango-bridge-lkm/   Çekirdek LKM — binfmt yakalama (GPL-2.0)
-bridge/                      Kullanıcı alanı köprüsü (AArch64, taşınabilir C)
-  src/                       ELF32 yükleyici, syscall tablosu, motor arayüzü
-  tests/                     Host üzerinde çalışan birim testleri
-gpu/                         GLES/Vulkan dişli (thunk) katmanı + gpud daemon
-module/                      KernelSU / BakaSU modül paketi (Magisk uyumlu düzen)
+app/                         Android uygulaması (Kotlin + Compose M3 Expressive)
+  src/main/assets/triango_probe32   Statik ARM32 ELF — 32-bit yürütme kanıtı
+  src/main/java/…/core/env/         RuntimeInstaller, Native32Probe, EnvironmentProbe
+  src/main/java/…/ui/               Home / Aktarım / Yedek / Ayarlar ekranları
+kernel/triango-bridge-lkm/   [LEGACY] Çekirdek LKM — kullanılmıyor, arşiv
+bridge/                      [LEGACY] Kullanıcı alanı köprüsü (AArch64, C)
+gpu/                         [LEGACY] GLES/Vulkan dişli katmanı
+module/                      [LEGACY] KernelSU modül paketi
 tools/                       Derleme, paketleme, sembol denetimi yardımcıları
-docs/                        Mimari, cihaz profili, BakaSU dağıtım rehberi
+docs/                        Mimari, cihaz profili, neutral geçiş notları
 ```
 
 ## Derleme / Build
 
 ```bash
-# 1) Kullanıcı alanı köprüsü + birim testleri (herhangi bir Linux host)
+# APK (debug + release) — CI her push'ta üretir, etiket release yayınlar
+./gradlew :app:assembleDebug
+./gradlew :app:assembleRelease
+
+# Eski (legacy) bileşenler — artık dağıtılmıyor, yalnızca arşiv
 make -C bridge test
-
-# 2) GPU dişli katmanı testleri (protocol + roundtrip + struct_conv)
 make -C gpu test
-
-# 3) Köprüyü hedefe (aarch64) derle
-make -C bridge CROSS_COMPILE=aarch64-linux-gnu- all
-
-# 4) LKM — GKI kaynak ağacı gerekir (CI otomatik derler)
-./kernel/triango-bridge-lkm/build.sh /path/to/kernel-common-android16-6.12
-
-# 5) KernelSU modül zip'i üret
-./tools/package-module.sh
-# → dist/triango-arm32-bridge-ksu.zip
 ```
 
-## Dağıtım — KernelSU / BakaSU LKM Jailbreak Mode
+Gereksinimler: JDK 21, Android SDK 37.2, AGP 9.5.x, Gradle 9.9.x, Kotlin/Compose 2.4.x.
 
-1. Cihazda **BakaSU** (veya KernelSU) kurulu olsun — *LKM mode + jailbreak mode* (kilitli BL, ksud late-load) Triango'nun birincil hedef ortamıdır.
-2. `dist/triango-arm32-bridge-ksu.zip` dosyasını **BakaSU Manager → Modules → Install from storage** ile kurun.
-3. Motor + 32-bit sysroot'u hazırlayın (bir kez): `tools/build-qemu-engine.sh` çıktısını ve `armeabi-v7a` sysroot'u `/data/adb/triango/{engines,sysroot32}` altına kopyalayın (bkz. `docs/bakasu-lkm-jailbreak.md`).
-4. Yeniden başlatın; `su -c triango-bridge --probe` ile durumu doğrulayın.
+## Kurulum / Install
 
-> LKM doğrudan da yüklenebilir: `su -c insmod /data/adb/triango/triango_bridge.ko`.
-> Modül, `.ko` yüklenemezse **binfmt_misc** yedeğiyle (kullanıcı alanı) çalışır.
+1. [Releases](https://github.com/MuhammedAliMizrakTR/Triango-ARM32-Bridge/releases) sayfasından
+   `triango-*-release.apk` dosyasını indirin ve kurun (debug APK 66 MB'lık teşhis
+   yapısıdır; günlük kullanım için release sürümü önerilir).
+2. Uygulamayı açın, root isteğini onaylayın (KernelSU / Magisk / APatch).
+3. **Kur** düğmesine bir kez basın. Uygulama Android 13 (LineageOS 20) 32-bit
+   `waydroid_arm` imajını indirir, doğrular, açar, `/data/local/triango` altına
+   yerleştirir ve `chroot` içinde doğrular. İndirme yarıda kalırsa uygulama
+   açılışta **kaldığı yerden devam eder**.
+4. **Aktarım** sekmesinde cihazdaki uygulamaları (gerçek simgeleriyle) görün;
+   `APK` veya `APK + veri` yöntemiyle Triango ortamına taşıyın.
 
-Ayrıntılar: [`docs/bakasu-lkm-jailbreak.md`](docs/bakasu-lkm-jailbreak.md)
+> İndirme ~690 MB (Vanilla) / ~1,1 GB (GApps) + 73 MB vendor imajıdır. Wi-Fi önerilir.
 
-## GPU desteği / GPU support (v0.2)
+## GPU desteği / GPU support (v0.2 — legacy)
 
 OpenGL ES ve Vulkan için **iki** çalışma biçimi:
 
@@ -113,13 +126,13 @@ OpenGL ES ve Vulkan için **iki** çalışma biçimi:
 Mimari, protokol, struct-dönüşüm ve bilinen sınırlar:
 [`docs/gpu-thunking.md`](docs/gpu-thunking.md).
 
-## `INSTALL_FAILED_NO_MATCHING_ABIS` (v0.2)
+## `INSTALL_FAILED_NO_MATCHING_ABIS` (v0.2 — legacy)
 
 Sistem geneli ABI prop'ları (abilist32) modülle otomatik açılır; tek
 kurulumluk geçici çözüm: `tools/pm-install-arm32.sh`. Ayrıntılar:
 [`docs/abi-fix.md`](docs/abi-fix.md).
 
-## NativeBridge modülü v1.1(a) (WebUI · soft reboot · motor)
+## NativeBridge modülü v1.1(a) (WebUI · soft reboot · motor — legacy)
 
 `libtriango_native_bridge.so` (Android NativeBridge v6) + **yorumlayıcı motor
 eklentisi** `libtriango_nb_engine.so` + KSU modülü: **LateLoad uyumlu**,
@@ -134,7 +147,20 @@ kaynak: yorumlayıcı). VFP/NEON bu sürümde **yorumlayıcı** üzerinden tam
 desteklidir (JIT'e alınması sonraki adımdır). libc shim'leri host üzerinde
 native hızdadır.
 
-## Durum / Status (v1.2.2-b)
+## Durum / Status — uygulama (v2.1)
+
+| Bileşen | Durum |
+|---|---|
+| Tek APK teslimatı (`com.triango.mualiy.larp.arm`) | ✅ v2.1.0-neutral |
+| Gerçek 32-bit yürütme testi (`assets/triango_probe32`) | ✅ ARM32 ELF, cihazda çalıştırılır |
+| Tek dokunuşlu Android 13 32-bit kurulumu (indir → doğrula → yerleştir) | ✅ |
+| Kurulumu kaldığı yerden sürdürme (açılışta otomatik) | ✅ |
+| Cihaz uygulama listesi + gerçek simgeler + 32-bit filtresi | ✅ |
+| APK seçici (SAF, çoklu dosya) | ✅ |
+| APK / APK + veri aktarımı, yedekleme, tam ekran | ✅ |
+| Çekirdek modülü, NativeBridge, `/system` yazımı | ❌ kaldırıldı (legacy) |
+
+### Legacy bileşen durumu (v1.2.2-b — arşiv)
 
 | Bileşen | Durum |
 |---|---|
@@ -179,8 +205,13 @@ Kaynak: Android 17 ART ağacı — `libnativebridge/native_bridge.cc`, `runtime/
 
 ## Güvenlik / Safety
 
-- Bu proje **araştırma/kişisel cihaz** amaçlıdır; kilitli bootloader jailbreak araçlarıyla birlikte kullanım her zaman risk taşır (veri kaybı, brick, garanti).
-- Kernel modülü yalnızca yetkili (`root`) yükleme yoluyla çalışır; SELinux politikası `module/sepolicy.rule` ile sınırlı tutulur.
+- Uygulama **hiçbir zaman** `/system`, `vendor` veya `boot` bölümlerine yazmaz; çekirdek
+  modülü yüklemez, sistem özelliklerini değiştirmez ve zygote'u yeniden başlatmaz.
+  Tüm dosyaları `/data/local/triango` altında tutar; uygulamayı silmek yeterlidir.
+- Root erişimi yalnızca `su -c` üzerinden, sabit şablonlu komutlarla kullanılır
+  (`Shell.quote` ile kaçışlanır); kullanıcı girdisi doğrudan kabuğa verilmez.
+- Tek gerçek risk indirilen imajın kendisidir: kaynak WayDroid/LineageOS'un resmî
+  SourceForge dağıtımıdır ve her indirme ZIP imzası + SHA-256 ile doğrulanır.
 - Yalnızca **kendi cihazınızda** kullanın.
 
 ## Lisans / License

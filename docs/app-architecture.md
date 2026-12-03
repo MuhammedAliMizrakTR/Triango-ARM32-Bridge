@@ -125,3 +125,39 @@ yeniden uygular. Böylece geri yüklenen veri, uygulama tarafından okunabilir k
   kapalıysa `TriangoAccent` ile birincil rol döndürülür.
 - `MaterialShapes` / `LoadingIndicator` bilinçli olarak kullanılmadı: 1.5.0'da hâlâ
   `@ExperimentalMaterial3ExpressiveApi` ve API'si değişebilir.
+
+## Tek dokunuşlu kurulum (v2.1)
+
+`RuntimeInstaller` dört aşamayı tek bir `JobRunner` işi içinde yürütür ve her aşamayı
+canlı olarak `SetupCard` üzerinde gösterir.
+
+| Adım | Komut / API | Not |
+|---|---|---|
+| İndirme | `HttpURLConnection` + elle yönlendirme takibi | SourceForge `/download` ucu; `Range` ile devam |
+| Doğrulama | `PK` imzası, `ZipFile` girdi listesi, SHA-256 | Eksik/kirli indirme sessizce kabul edilmez |
+| Açma | `unzip` → `toybox unzip` yedeği | Sparse imajlar `simg2img` ile ham forma çevrilir |
+| Yerleştirme | `mount -o ro,loop` → `losetup -r` | Başarısızsa net hata; chroot imajı olmadan "kuruldu" denmez |
+| Hazırlık | `mkdir`, `mount -t proc/sysfs/devtmpfs`, `restorecon` | `/system/bin/linker` ELF32 olarak doğrulanır |
+| Doğrulama | `chroot … /system/bin/getprop ro.build.version.sdk` | Çıktı yoksa `build.prop`'tan okunur ve uyarı verilir |
+
+### Neden host'un linker'ı kopyalanmıyor?
+
+Eski sürüm `cp /system/bin/linker` yapıyordu. 64-bit bir telefonda bu dosya **64-bit**
+bir ELF'tir; rootfs'e kopyalandığında chroot'taki tüm 32-bit çalıştırılabilir dosyalar
+`ENOEXEC` verir. Artık linker yalnızca **doğrulanır** (`e_ident[EI_CLASS] == 1`),
+asla kopyalanmaz.
+
+### Otomatik devam
+
+- `TriangoSettings.autoResume`: kullanıcı bir kez **Kur**'a bastıysa `true` olur.
+  `MainActivity.onResume` → `AppViewModel.autoResumeSetup()` yarıda kalan işi sürdürür.
+- `autoFinishFromCache`: imaj zaten indirildiyse açılışta yerleştirme adımları çalışır.
+- `keepAwake`: indirme boyunca `PARTIAL_WAKE_LOCK` (45 dk, referans sayılmaz).
+
+## Simgeler
+
+`AppIcon`, `PackageManager.getApplicationIcon` → `Drawable.toBitmap(144, 144)` ile
+gerçek simgeyi `Dispatchers.IO` üzerinde yükler ve süreç içi `iconCache`'te tutar.
+`prewarmIcons` liste yüklendikten sonra tüm paketleri 32'lik parçalar hâlinde önceden
+çözer, böylece kaydırma sırasında harf avatarına düşülmez. Simge çözülemezse (yalnızca
+ortamda kurulu paket, kaldırılmış ana sistem uygulaması) `AppAvatar` yedeği kullanılır.
