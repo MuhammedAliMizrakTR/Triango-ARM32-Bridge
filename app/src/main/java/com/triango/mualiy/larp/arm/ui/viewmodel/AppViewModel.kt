@@ -57,12 +57,15 @@ data class TransferUiState(
     /** APKs chosen with the system file picker, installed as-is. */
     val pickedApks: List<PickedApk> = emptyList(),
     val installing: Boolean = false,
+    /** Show only packages that also ship 32-bit code — the ones that will run. */
+    val only32Bit: Boolean = false,
 ) {
     val filtered: List<PackageInfo>
         get() {
             val q = query.trim().lowercase()
             return hostApps
                 .filter { showSystem || !it.isSystem }
+                .filter { !only32Bit || it.is32Bit || it.abi.isBlank() }
                 .filter { q.isEmpty() || it.label.lowercase().contains(q) || it.packageName.contains(q) }
         }
 }
@@ -267,6 +270,10 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun setTransferShowSystem(show: Boolean) {
         _transfer.value = _transfer.value.copy(showSystem = show)
+    }
+
+    fun setTransferOnly32Bit(only: Boolean) {
+        _transfer.value = _transfer.value.copy(only32Bit = only)
     }
 
     fun selectTransferTarget(pkg: PackageInfo?) {

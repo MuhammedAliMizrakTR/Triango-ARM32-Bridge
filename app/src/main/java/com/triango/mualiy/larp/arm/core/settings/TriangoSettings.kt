@@ -58,7 +58,8 @@ data class TriangoSettings(
  *
  * `armUrl` is the 32-bit (`waydroid_arm`) system image, `vendorUrl` the
  * matching vendor image.  Both are downloaded, verified and extracted into the
- * Triango root; nothing is flashed.
+ * Triango root; nothing is flashed.  The `/download` suffix is mandatory:
+ * without it SourceForge answers with an HTML landing page instead of the zip.
  */
 enum class RuntimeVariant(
     val label: String,
@@ -68,15 +69,15 @@ enum class RuntimeVariant(
 ) {
     Vanilla(
         label = "LineageOS 20 · Vanilla",
-        sizeMb = 1150,
-        armUrl = IMAGES + "system/lineage/waydroid_arm/lineage-20.0-20260927-VANILLA-waydroid_arm-system.zip",
-        vendorUrl = IMAGES + "vendor/waydroid_arm/lineage-20.0-20260927-MAINLINE-waydroid_arm-vendor.zip",
+        sizeMb = 689,
+        armUrl = IMAGES + "system/lineage/waydroid_arm/lineage-20.0-20260927-VANILLA-waydroid_arm-system.zip/download",
+        vendorUrl = IMAGES + "vendor/waydroid_arm/lineage-20.0-20260927-MAINLINE-waydroid_arm-vendor.zip/download",
     ),
     Gapps(
         label = "LineageOS 20 · GApps",
-        sizeMb = 1500,
-        armUrl = IMAGES + "system/lineage/waydroid_arm/lineage-20.0-20260402-GAPPS-waydroid_arm-system.zip",
-        vendorUrl = IMAGES + "vendor/waydroid_arm/lineage-20.0-20260403-MAINLINE-waydroid_arm-vendor.zip",
+        sizeMb = 1126,
+        armUrl = IMAGES + "system/lineage/waydroid_arm/lineage-20.0-20260926-GAPPS-waydroid_arm-system.zip/download",
+        vendorUrl = IMAGES + "vendor/waydroid_arm/lineage-20.0-20260927-MAINLINE-waydroid_arm-vendor.zip/download",
     ),
     ;
 }

@@ -132,6 +132,7 @@ fun TriangoRoot(viewModel: AppViewModel) {
                     onQuery = viewModel::setTransferQuery,
                     onMethod = viewModel::setTransferMethod,
                     onShowSystem = viewModel::setTransferShowSystem,
+                    onOnly32Bit = viewModel::setTransferOnly32Bit,
                     onSelect = viewModel::selectTransferTarget,
                     onStart = viewModel::startTransfer,
                     onPickUris = viewModel::addPickedApkUris,

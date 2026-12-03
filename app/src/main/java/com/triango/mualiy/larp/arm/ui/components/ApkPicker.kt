@@ -1,8 +1,7 @@
 package com.triango.mualiy.larp.arm.ui.components
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,13 +33,11 @@ import androidx.compose.ui.unit.dp
 import com.triango.mualiy.larp.arm.core.pkg.PickedApk
 
 /**
- * APK selection card.
+ * APK selection card, shown below the installed-app list.
  *
- * The system document picker is opened through
- * [ActivityResultContracts.OpenMultipleDocuments], which is what the previous
- * build was missing: the APK method had no picker wired up at all.  The
- * `application/vnd.android.package-archive` MIME type is used for APKs, with a
- * generic fallback for file managers that report octet-stream.
+ * The picker launcher is owned by the caller so that the header button and this
+ * card open exactly the same system document picker; passing it in avoids two
+ * competing `rememberLauncherForActivityResult` registrations.
  */
 @Composable
 fun ApkPickerCard(
@@ -49,13 +46,9 @@ fun ApkPickerCard(
     onPickUris: (List<Uri>) -> Unit,
     onClear: () -> Unit,
     onInstall: () -> Unit,
+    picker: ManagedActivityResultLauncher<Array<String>, List<Uri>>,
     modifier: Modifier = Modifier,
 ) {
-    val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments(),
-    ) { uris: List<Uri> ->
-        if (uris.isNotEmpty()) onPickUris(uris)
-    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -103,7 +96,7 @@ fun ApkPickerCard(
 
             if (picked.isEmpty()) {
                 FilledTonalButton(
-                    onClick = { launcher.launch(arrayOf(MIME_APK, "application/octet-stream", "*/*")) },
+                    onClick = { picker.launch(MIME_TYPES) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -150,7 +143,7 @@ fun ApkPickerCard(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(
-                        onClick = { launcher.launch(arrayOf(MIME_APK, "application/octet-stream", "*/*")) },
+                        onClick = { picker.launch(MIME_TYPES) },
                         enabled = !installing,
                     ) {
                         Text("Değiştir")
@@ -168,4 +161,8 @@ fun ApkPickerCard(
     }
 }
 
-private const val MIME_APK = "application/vnd.android.package-archive"
+private val MIME_TYPES = arrayOf(
+    "application/vnd.android.package-archive",
+    "application/octet-stream",
+    "*/*",
+)
