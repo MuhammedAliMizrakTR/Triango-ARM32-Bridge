@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Triango</string>
+    <string name="app_tagline">32-bit Android 13 köprüsü</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Triango</string>
+    <string name="nav_transfer">Aktarım</string>
+    <string name="nav_backup">Yedek</string>
+    <string name="nav_settings">Ayarlar</string>
+
+    <!-- Common -->
+    <string name="action_refresh">Yenile</string>
+    <string name="action_cancel">Vazgeç</string>
+    <string name="action_continue">Devam et</string>
+    <string name="action_close">Kapat</string>
+    <string name="action_launch">Başlat</string>
+    <string name="action_launch_fullscreen">Tam ekran başlat</string>
+    <string name="action_clear_cache">Önbelleği sil</string>
+    <string name="action_clear_data">Verileri sil</string>
+    <string name="action_force_stop">Zorla durdur</string>
+    <string name="action_uninstall">Kaldır</string>
+    <string name="action_backup">Yedekle</string>
+    <string name="action_restore">Geri yükle</string>
+    <string name="action_delete">Sil</string>
+    <string name="action_share">Paylaş</string>
+    <string name="action_export_apk">APK dışa aktar</string>
+
+    <!-- Root / runtime state -->
+    <string name="root_granted">Root erişimi hazır</string>
+    <string name="root_missing">Root erişimi yok</string>
+    <string name="root_checking">Root denetleniyor…</string>
+    <string name="runtime_ready">Triango ortamı bağlı</string>
+    <string name="runtime_missing">Triango ortamı bulunamadı</string>
+    <string name="state_32bit_ok">32-bit köprü etkin</string>
+    <string name="state_32bit_warn">32-bit ABI görünmüyor</string>
+
+    <!-- Home -->
+    <string name="home_title">Triango</string>
+    <string name="home_subtitle">32-bit Android 13 uygulamaların yönetim merkezi</string>
+    <string name="home_search_hint">Paket veya uygulama ara</string>
+    <string name="home_empty_title">Henüz uygulama yok</string>
+    <string name="home_empty_body">Triango ortamında kurulu bir uygulama bulunamadı. Aktarım sekmesinden APK ile veya ana sistemden uygulama taşıyabilirsiniz.</string>
+    <string name="home_scanning">Triango uygulamaları taranıyor…</string>
+    <string name="filter_all">Tümü</string>
+    <string name="filter_user">Kullanıcı</string>
+    <string name="filter_system">Sistem</string>
+    <string name="filter_backed_up">Yedekli</string>
+    <string name="sort_label">Sırala</string>
+    <string name="sort_name">Ada göre</string>
+    <string name="sort_recent">Son güncelleme</string>
+    <string name="sort_size">Yedek boyutu</string>
+
+    <!-- Transfer -->
+    <string name="transfer_title">Uygulama aktarımı</string>
+    <string name="transfer_subtitle">Ana sistemdeki uygulamaları Triango ortamına taşıyın</string>
+    <string name="transfer_method_apk_title">APK ile aktar</string>
+    <string name="transfer_method_apk_body">Uygulamanın kurulu APK dosyası (bölünmüş APK\'lar dahil) Triango ortamına kopyalanır ve orada yeniden kurulur. Uygulama verisi taşınmaz, en güvenli yöntemdir.</string>
+    <string name="transfer_method_system_title">Ana sistemden aktar</string>
+    <string name="transfer_method_system_body">APK ile birlikte uygulamanın veri klasörü de kopyalanır; oturumlar ve ayarlar korunur. Gelişmiş yöntemdir, Triango tarafındaki mevcut veri üzerine yazılır.</string>
+    <string name="transfer_pick_app">Aktarılacak uygulamayı seçin</string>
+    <string name="transfer_running">Aktarım sürüyor…</string>
+    <string name="transfer_done">Aktarım tamamlandı</string>
+    <string name="transfer_failed">Aktarım başarısız</string>
+    <string name="transfer_steps">Adımlar</string>
+    <string name="transfer_existing">Triango ortamında zaten kurulu</string>
+    <string name="transfer_not_installed_here">Ana sistemde kurulu değil</string>
+
+    <!-- Backup -->
+    <string name="backup_title">Yedekleme</string>
+    <string name="backup_subtitle">Uygulama verisini yedekleyin, geri yükleyin</string>
+    <string name="backup_empty_title">Yedek yok</string>
+    <string name="backup_empty_body">Bir uygulamanın detay sayfasından “Yedekle” seçerek ilk yedeğinizi oluşturun.</string>
+    <string name="backup_creating">Yedek alınıyor…</string>
+    <string name="backup_created">Yedek oluşturuldu</string>
+    <string name="backup_restoring">Yedek geri yükleniyor…</string>
+    <string name="backup_restored">Yedek geri yüklendi</string>
+    <string name="backup_delete_confirm_title">Yedek silinsin mi?</string>
+    <string name="backup_delete_confirm_body">%1$s yedeği kalıcı olarak silinecek. Bu işlem geri alınamaz.</string>
+    <string name="backup_restore_confirm_title">Yedek geri yüklensin mi?</string>
+    <string name="backup_restore_confirm_body">%1$s uygulamasının verisi bu yedekle değiştirilecek. Mevcut veri kaybolur.</string>
+    <string name="backup_folder">Yedek klasörü</string>
+    <string name="backup_size">Boyut</string>
+    <string name="backup_created_at">Tarih</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Ayarlar</string>
+    <string name="settings_runtime">Triango ortamı</string>
+    <string name="settings_runtime_root">Ortam kök dizini</string>
+    <string name="settings_runtime_root_hint">/data/triango</string>
+    <string name="settings_chroot">Chroot ad alanı kullan</string>
+    <string name="settings_chroot_desc">Kapalıyken ana sistem kabuğu kullanılır. Açıkken pm/am komutları Triango kök dizininde çalıştırılır.</string>
+    <string name="settings_fullscreen">Eski uygulamalar için otomatik tam ekran</string>
+    <string name="settings_fullscreen_desc">Uygulama Triango üzerinden başlatıldığında sistem çubukları gizlenir ve kalıcı immersive politikası uygulanır.</string>
+    <string name="settings_backup_dir">Yedek klasörü</string>
+    <string name="settings_appearance">Görünüm</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_system">Sistem</string>
+    <string name="settings_theme_light">Açık</string>
+    <string name="settings_theme_dark">Koyu</string>
+    <string name="settings_dynamic_color">Dinamik renk (Material You)</string>
+    <string name="settings_accent">Vurgu rengi</string>
+    <string name="settings_about">Hakkında</string>
+    <string name="settings_legacy_note">Kernel modülü (LKM/KernelSU) yaklaşımı kaldırıldı. Bu sürüm yükleme gerektirmeyen, root seviyesinde çalışan uygulama yaklaşımını kullanır.</string>
+    <string name="settings_diagnostics">Tanılama</string>
+    <string name="settings_run_diag">Tanılama çalıştır</string>
+
+    <!-- Full-screen launch -->
+    <string name="launch_preparing">Tam ekran hazırlanıyor</string>
+    <string name="launch_entering">%1$s başlatılıyor</string>
+    <string name="launch_fix_applied">Kalıcı immersive uygulandı</string>
+    <string name="launch_fix_skipped">Otomatik tam ekran kapalı</string>
+
+    <!-- Misc -->
+    <string name="not_root_title">Root gerekli</string>
+    <string name="not_root_body">Triango, Triango ortamındaki uygulamaları yönetmek için root yetkisi kullanır. Magisk, KernelSU veya APatch üzerinden bu uygulamaya root izni verin.</string>
+    <string name="danger_title">Emin misiniz?</string>
+    <string name="danger_clear_data">%1$s uygulamasının tüm verileri silinecek.</string>
+    <string name="danger_uninstall">%1$s uygulaması Triango ortamından kaldırılacak.</string>
+    <string name="danger_clear_cache">%1$s uygulamasının önbelleği silinecek.</string>
+</resources>

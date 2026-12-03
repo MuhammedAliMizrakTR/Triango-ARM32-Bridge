@@ -1,0 +1,140 @@
+name: Triango app
+
+# Builds the neutral root-level Triango app (com.triango.mualiy.larp.arm).
+# The app bundle is a plain APK: no kernel module, no Magisk/KernelSU payload.
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Show toolchain
+        run: ./gradlew --version
+
+      # The arm32 engine is compiled into the APK from nativebridge/engine by
+      # CMake; without the NDK the build silently loses 32-bit execution.
+      - name: Set up Android NDK
+        id: ndk
+        continue-on-error: true
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "ndk;27.2.12479018" "cmake;3.22.1" >/tmp/ndk.log 2>&1 || true
+          ls "$ANDROID_HOME/ndk" || true
+
+      # Proves on the CI runner itself that the engine executes a real ARM32 ELF
+      # (the exact probe the phone's kernel refuses).
+      - name: Engine self-test (ARM32 ELF through the Linux ABI)
+        run: make -C nativebridge elf-run-test
+
+      - name: Engine unit tests (JIT + interpreter)
+        run: make -C nativebridge engine-test
+
+      - name: Linux ABI syscall tests
+        run: make -C nativebridge linux-abi-test
+
+      - name: Assemble (debug)
+        id: assemble
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee /tmp/gradle-build.log
+
+      - name: Assemble (release)
+        if: steps.assemble.outcome == 'success'
+        continue-on-error: true
+        id: assemble_release
+        run: |
+          ./gradlew :app:assembleRelease --stacktrace 2>&1 | tee -a /tmp/gradle-build.log
+
+      - name: Publish Gradle log
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo '```'
+            grep -vE "^(> Task|Download |Starting a Gradle|Calculating task)" /tmp/gradle-build.log 2>/dev/null | tail -n 90 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/ci/publish_check.py /tmp/gradle-build.log "gradle-log" || true
+
+      - name: Fail on build error
+        if: steps.assemble.outcome == 'failure' || steps.assemble_release.outcome == 'failure'
+        run: exit 1
+
+      - name: Upload APKs
+        if: steps.assemble.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: triango-apk
+          path: |
+            app/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+          retention-days: 30
+
+  release:
+    name: Publish release APK
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: triango-apk
+          path: apk
+
+      - name: Rename
+        run: |
+          mkdir -p dist
+          for f in apk/**/*.apk; do
+            base=$(basename "$f")
+            case "$base" in
+              *release*|*unsigned*) cp "$f" dist/triango-${GITHUB_REF_NAME}-release.apk ;;
+              *) cp "$f" dist/triango-${GITHUB_REF_NAME}-debug.apk ;;
+            esac
+          done
+          ls -l dist
+
+      - name: Attach to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true

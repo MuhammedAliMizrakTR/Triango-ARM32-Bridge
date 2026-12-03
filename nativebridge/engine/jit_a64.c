@@ -129,6 +129,8 @@ static void emit_mrs_nzcv(t32_jb *b, int rd)
 	u32(b, 0xD53B4200u | (uint32_t)rd);
 }
 
+/* Kept for the branch-fusion work in docs/roadmap.md; unused today. */
+__attribute__((unused))
 static void emit_cbz(t32_jb *b, int rt, int32_t off19)
 {
 	u32(b, 0x34000000u | (((uint32_t)off19 & 0x7FFFFu) << 5) |
