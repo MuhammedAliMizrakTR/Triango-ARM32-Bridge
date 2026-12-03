@@ -21,8 +21,8 @@ android {
         applicationId = "com.triango.mualiy.larp.arm"
         minSdk = 31
         targetSdk = 37
-        versionCode = 3
-        versionName = "2.1.1-neutral"
+        versionCode = 4
+        versionName = "2.1.2-neutral"
         vectorDrawables.useSupportLibrary = true
     }
 
