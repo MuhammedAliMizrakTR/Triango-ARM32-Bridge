@@ -21,7 +21,7 @@ add_library(triango32 SHARED
         ${ENGINE_DIR}/engine/jit.c
         ${ENGINE_DIR}/engine/jit_a64.c)
 
-target_include_directories(triango32 PRIVATE ${ENGINE_DIR}/include ${ENGINE_DIR})
+target_include_directories(triango32 PRIVATE ${ENGINE_DIR}/include ${ENGINE_DIR} ${ENGINE_DIR}/engine)
 
 target_compile_options(triango32 PRIVATE
         -std=gnu11 -O2 -Wall -Wno-unused-parameter)
