@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.triango.mualiy.larp.arm.core.model.BackupEntry
 import com.triango.mualiy.larp.arm.core.model.PackageInfo
 import com.triango.mualiy.larp.arm.core.shell.Shell
-import com.triango.mualiy.larp.arm.ui.components.AppAvatar
+import com.triango.mualiy.larp.arm.ui.components.AppIcon
 import com.triango.mualiy.larp.arm.ui.components.ConfirmDialog
 import com.triango.mualiy.larp.arm.ui.components.EmptyState
 import com.triango.mualiy.larp.arm.ui.components.InfoCard
@@ -196,7 +196,7 @@ private fun BackupCandidate(app: PackageInfo, onBackup: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AppAvatar(app.label)
+            AppIcon(packageName = app.packageName, label = app.label)
             Column(Modifier.weight(1f)) {
                 Text(app.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 Text(

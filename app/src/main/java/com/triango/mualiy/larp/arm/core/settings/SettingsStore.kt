@@ -29,6 +29,13 @@ class SettingsStore(context: Context) {
             sortOrder = prefs.getString(KEY_SORT, null)
                 ?.let { runCatching { SortOrder.valueOf(it) }.getOrNull() } ?: d.sortOrder,
             showSystemApps = prefs.getBoolean(KEY_SYSTEM_APPS, d.showSystemApps),
+            runtimeVariant = prefs.getString(KEY_VARIANT, null)
+                ?.let { runCatching { RuntimeVariant.valueOf(it) }.getOrNull() } ?: d.runtimeVariant,
+            runtimeImageUrl = prefs.getString(KEY_IMAGE_URL, d.runtimeImageUrl)!!,
+            downloadDir = prefs.getString(KEY_DOWNLOAD_DIR, d.downloadDir)!!,
+            autoInstall = prefs.getBoolean(KEY_AUTO_INSTALL, d.autoInstall),
+            runtimeInstalledAt = prefs.getLong(KEY_INSTALLED_AT, d.runtimeInstalledAt),
+            runtimeSha256 = prefs.getString(KEY_SHA, d.runtimeSha256)!!,
         )
     }
 
@@ -45,6 +52,12 @@ class SettingsStore(context: Context) {
             putString(KEY_ACCENT, next.accent.name)
             putString(KEY_SORT, next.sortOrder.name)
             putBoolean(KEY_SYSTEM_APPS, next.showSystemApps)
+            putString(KEY_VARIANT, next.runtimeVariant.name)
+            putString(KEY_IMAGE_URL, next.runtimeImageUrl)
+            putString(KEY_DOWNLOAD_DIR, next.downloadDir)
+            putBoolean(KEY_AUTO_INSTALL, next.autoInstall)
+            putLong(KEY_INSTALLED_AT, next.runtimeInstalledAt)
+            putString(KEY_SHA, next.runtimeSha256)
         }
     }
 
@@ -59,5 +72,11 @@ class SettingsStore(context: Context) {
         const val KEY_ACCENT = "accent"
         const val KEY_SORT = "sort_order"
         const val KEY_SYSTEM_APPS = "show_system_apps"
+        const val KEY_VARIANT = "runtime_variant"
+        const val KEY_IMAGE_URL = "runtime_image_url"
+        const val KEY_DOWNLOAD_DIR = "download_dir"
+        const val KEY_AUTO_INSTALL = "auto_install"
+        const val KEY_INSTALLED_AT = "runtime_installed_at"
+        const val KEY_SHA = "runtime_sha256"
     }
 }

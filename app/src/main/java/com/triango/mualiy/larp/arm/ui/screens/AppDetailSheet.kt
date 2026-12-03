@@ -40,7 +40,7 @@ import com.triango.mualiy.larp.arm.core.model.BackupEntry
 import com.triango.mualiy.larp.arm.core.model.PackageInfo
 import com.triango.mualiy.larp.arm.core.shell.Shell
 import com.triango.mualiy.larp.arm.ui.components.ActionTile
-import com.triango.mualiy.larp.arm.ui.components.AppAvatar
+import com.triango.mualiy.larp.arm.ui.components.AppIcon
 import com.triango.mualiy.larp.arm.ui.components.ConfirmDialog
 import com.triango.mualiy.larp.arm.ui.components.InfoCard
 import com.triango.mualiy.larp.arm.ui.components.KeyValueRow
@@ -86,7 +86,7 @@ fun AppDetailSheet(
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppAvatar(app.label.ifBlank { app.packageName }, size = 56.dp)
+                    AppIcon(packageName = app.packageName, label = app.label.ifBlank { app.packageName }, size = 56.dp)
                     Spacer(Modifier.size(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(

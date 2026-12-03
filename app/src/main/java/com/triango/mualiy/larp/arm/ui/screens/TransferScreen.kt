@@ -1,5 +1,6 @@
 package com.triango.mualiy.larp.arm.ui.screens
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,8 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DataUsage
@@ -38,12 +39,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.triango.mualiy.larp.arm.core.model.PackageInfo
 import com.triango.mualiy.larp.arm.core.model.TransferMethod
-import com.triango.mualiy.larp.arm.ui.components.AppAvatar
+import com.triango.mualiy.larp.arm.ui.components.ApkPickerCard
+import com.triango.mualiy.larp.arm.ui.components.AppIcon
 import com.triango.mualiy.larp.arm.ui.components.ChoiceMarker
 import com.triango.mualiy.larp.arm.ui.components.EmptyState
 import com.triango.mualiy.larp.arm.ui.components.InfoCard
@@ -61,6 +62,9 @@ fun TransferScreen(
     onShowSystem: (Boolean) -> Unit,
     onSelect: (PackageInfo?) -> Unit,
     onStart: (PackageInfo, TransferMethod) -> Unit,
+    onPickUris: (List<Uri>) -> Unit,
+    onClearPicked: () -> Unit,
+    onInstallPicked: () -> Unit,
 ) {
     var target by remember { mutableStateOf<PackageInfo?>(null) }
     val selected = target ?: state.selected
@@ -73,30 +77,49 @@ fun TransferScreen(
         item {
             ScreenHeader(
                 title = "Aktarım",
-                subtitle = "Ana sistemdeki uygulamaları Triango 32-bit ortamına taşı",
+                subtitle = "APK dosyasından veya ana sistemden Triango'ya taşı",
+            )
+        }
+
+        // ---------------------------------------------------------- APK file
+        item {
+            ApkPickerCard(
+                picked = state.pickedApks,
+                installing = state.installing,
+                onPickUris = onPickUris,
+                onClear = onClearPicked,
+                onInstall = onInstallPicked,
             )
         }
 
         item {
+            Text(
+                "veya ana sistemde kurulu bir uygulamayı taşı",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+            )
+        }
+
+        // ------------------------------------------------------ method cards
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 MethodCard(
-                    method = TransferMethod.Apk,
                     selected = state.method == TransferMethod.Apk,
                     icon = Icons.Rounded.Shield,
                     title = "1 · APK ile aktar",
                     body = "Kurulu APK (bölünmüş APK'lar dahil) Triango ortamına kopyalanır ve orada " +
                         "yeniden kurulur. Veri taşınmaz — en güvenli yöntem.",
-                    bullets = listOf("Yalnızca uygulama dosyaları", "Mevcut Triango verisi korunur", "Geri alınabilir"),
+                    bullets = listOf("Yalnızca uygulama dosyaları", "Mevcut Triango verisi korunur"),
                     onClick = { onMethod(TransferMethod.Apk) },
                 )
                 MethodCard(
-                    method = TransferMethod.MainSystem,
                     selected = state.method == TransferMethod.MainSystem,
                     icon = Icons.Rounded.DataUsage,
                     title = "2 · Ana sistemden aktar",
                     body = "APK ile birlikte uygulamanın /data/data klasörü de kopyalanır. Oturumlar, " +
                         "veritabanları ve ayarlar korunur.",
-                    bullets = listOf("APK + uygulama verisi", "Triango tarafındaki veri üzerine yazılır", "Gelişmiş yöntem"),
+                    bullets = listOf("APK + uygulama verisi", "Triango verisi üzerine yazılır"),
                     onClick = { onMethod(TransferMethod.MainSystem) },
                 )
             }
@@ -107,12 +130,13 @@ fun TransferScreen(
                 tone = Tone.Neutral,
                 icon = Icons.Rounded.Android,
                 title = "Hangi yöntemi seçmeliyim?",
-                body = "İlk kurulumda veya temiz bir başlangıç istiyorsanız APK yöntemini kullanın. " +
+                body = "Elinizde .apk dosyası varsa yukarıdaki “APK seç” ile doğrudan kurun. " +
                     "Ana sistemde oturum açtığınız bir uygulamanın verisini taşımak istiyorsanız " +
-                    "ana sistem yöntemini seçin; bu durumda önce yedek almanız önerilir.",
+                    "aşağıdaki listeden “Ana sistemden aktar” yöntemini seçin; önce yedek almanız önerilir.",
             )
         }
 
+        // -------------------------------------------------------- host list
         item {
             OutlinedTextField(
                 value = state.query,
@@ -156,8 +180,9 @@ fun TransferScreen(
             }
         } else {
             items(state.filtered, key = { it.packageName }) { app ->
-                TransferCandidateRow(
+                HostCandidateRow(
                     app = app,
+                    method = state.method,
                     alreadyInEnv = state.envApps.contains(app.packageName),
                     selected = selected?.packageName == app.packageName,
                     onClick = {
@@ -185,7 +210,6 @@ fun TransferScreen(
 
 @Composable
 private fun MethodCard(
-    method: TransferMethod,
     selected: Boolean,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
@@ -232,8 +256,9 @@ private fun MethodCard(
 }
 
 @Composable
-private fun TransferCandidateRow(
+private fun HostCandidateRow(
     app: PackageInfo,
+    method: TransferMethod,
     alreadyInEnv: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
@@ -250,7 +275,7 @@ private fun TransferCandidateRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AppAvatar(app.label)
+            AppIcon(packageName = app.packageName, label = app.label)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(app.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 Text(
@@ -262,6 +287,9 @@ private fun TransferCandidateRow(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (alreadyInEnv) StatusPill("Triango'da kurulu", Tone.Success, icon = Icons.Rounded.CheckCircle)
                     if (app.abi.isNotBlank()) StatusPill(app.abi, Tone.Neutral)
+                    if (method == TransferMethod.MainSystem && !app.isProtected) {
+                        StatusPill("veri dahil", Tone.Warning)
+                    }
                 }
             }
             Icon(
@@ -294,6 +322,7 @@ private fun TransferConfirmBar(
             Text(
                 (if (method == TransferMethod.Apk) "APK ile aktar: " else "Ana sistemden aktar: ") + app.label,
                 style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
             )
             Text(
                 if (method == TransferMethod.Apk) {

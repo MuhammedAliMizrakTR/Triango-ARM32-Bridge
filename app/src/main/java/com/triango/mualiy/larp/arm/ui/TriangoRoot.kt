@@ -112,6 +112,10 @@ fun TriangoRoot(viewModel: AppViewModel) {
                 Tab.Home -> HomeScreen(
                     state = home,
                     environment = environment,
+                    runtimeVariant = settingsState.settings.runtimeVariant,
+                    onVariant = viewModel::setRuntimeVariant,
+                    onInstallRuntime = { viewModel.installRuntime(settingsState.settings.runtimeVariant) },
+                    onReinstallFromCache = viewModel::reinstallRuntimeFromCache,
                     backups = backup.entries.map { it.packageName }.toSet(),
                     onRefresh = { viewModel.loadApps(force = true) },
                     onQueryChange = viewModel::setQuery,
@@ -130,6 +134,9 @@ fun TriangoRoot(viewModel: AppViewModel) {
                     onShowSystem = viewModel::setTransferShowSystem,
                     onSelect = viewModel::selectTransferTarget,
                     onStart = viewModel::startTransfer,
+                    onPickUris = viewModel::addPickedApkUris,
+                    onClearPicked = viewModel::clearPickedApks,
+                    onInstallPicked = viewModel::installPickedApks,
                 )
 
                 Tab.Backup -> BackupScreen(
@@ -152,6 +159,9 @@ fun TriangoRoot(viewModel: AppViewModel) {
                     onFullscreen = viewModel::setAutoFullscreen,
                     onRunDiagnostics = viewModel::runDiagnostics,
                     onPrepareEnvironment = viewModel::prepareEnvironment,
+                    onInstallRuntime = { viewModel.installRuntime(settingsState.settings.runtimeVariant) },
+                    onReinstallFromCache = viewModel::reinstallRuntimeFromCache,
+                    onVariant = viewModel::setRuntimeVariant,
                 )
             }
         }

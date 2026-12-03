@@ -49,7 +49,7 @@ fun AppRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AppAvatar(app.label.ifBlank { app.packageName })
+            AppIcon(packageName = app.packageName, label = app.label.ifBlank { app.packageName })
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     app.label.ifBlank { app.packageName },

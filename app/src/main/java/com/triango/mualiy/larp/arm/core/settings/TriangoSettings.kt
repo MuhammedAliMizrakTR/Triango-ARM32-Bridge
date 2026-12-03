@@ -21,6 +21,17 @@ data class TriangoSettings(
     val accent: TriangoAccent = TriangoAccent.Mint,
     val sortOrder: SortOrder = SortOrder.Name,
     val showSystemApps: Boolean = false,
+    // --- runtime installer -------------------------------------------------
+    val runtimeVariant: RuntimeVariant = RuntimeVariant.Vanilla,
+    val runtimeImageUrl: String = RuntimeVariant.Vanilla.armUrl,
+    /** Where the downloaded image zip is kept before/after installation. */
+    val downloadDir: String = DEFAULT_ROOT + "/images",
+    /** Run `post-install` automatically right after a successful download. */
+    val autoInstall: Boolean = true,
+    /** Last successful runtime install (millis); 0 = never. */
+    val runtimeInstalledAt: Long = 0L,
+    /** SHA-256 of the installed image zip, for integrity re-check. */
+    val runtimeSha256: String = "",
 ) {
     companion object {
         /**
@@ -31,5 +42,45 @@ data class TriangoSettings(
          */
         const val DEFAULT_ROOT = "/data/local/triango"
         val Default = TriangoSettings()
+    }
+}
+
+/**
+ * Which 32-bit Android 13 payload the one-tap installer fetches.
+ *
+ * The images are WayDroid's LineageOS 20 (Android 13) builds, which are the
+ * only public Android 13 system images that ship a complete 32-bit Android
+ * userland (`system/bin/linker`, bionic libs, `framework.jar`, `app_process`,
+ * `pm`/`am`) instead of only a 64-bit one.  Two flavours:
+ *
+ *  - [Vanilla]: no Google apps, smaller, faster to boot.
+ *  - [Gapps]:   adds the Play services stack (needed for Play-dependent apps).
+ *
+ * `armUrl` is the 32-bit (`waydroid_arm`) system image, `vendorUrl` the
+ * matching vendor image.  Both are downloaded, verified and extracted into the
+ * Triango root; nothing is flashed.
+ */
+enum class RuntimeVariant(
+    val label: String,
+    val sizeMb: Int,
+    val armUrl: String,
+    val vendorUrl: String,
+) {
+    Vanilla(
+        label = "LineageOS 20 · Vanilla",
+        sizeMb = 1150,
+        armUrl = BASE + "system/lineage/waydroid_arm/lineage-20.0-20260927-VANILLA-waydroid_arm-system.zip",
+        vendorUrl = BASE + "vendor/waydroid_arm/lineage-20.0-20260927-MAINLINE-waydroid_arm-vendor.zip",
+    ),
+    Gapps(
+        label = "LineageOS 20 · GApps",
+        sizeMb = 1500,
+        armUrl = BASE + "system/lineage/waydroid_arm/lineage-20.0-20260402-GAPPS-waydroid_arm-system.zip",
+        vendorUrl = BASE + "vendor/waydroid_arm/lineage-20.0-20260403-MAINLINE-waydroid_arm-vendor.zip",
+    ),
+    ;
+
+    companion object {
+        private const val BASE = "https://sourceforge.net/projects/waydroid/files/images/"
     }
 }

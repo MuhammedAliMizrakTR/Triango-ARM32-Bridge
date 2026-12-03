@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -68,6 +69,9 @@ fun SettingsScreen(
     onFullscreen: (Boolean) -> Unit,
     onRunDiagnostics: () -> Unit,
     onPrepareEnvironment: () -> Unit,
+    onInstallRuntime: () -> Unit,
+    onReinstallFromCache: () -> Unit,
+    onVariant: (com.triango.mualiy.larp.arm.core.settings.RuntimeVariant) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -117,6 +121,15 @@ fun SettingsScreen(
                     )
                     KeyValueRow("Ortam ABI", environment.environmentAbi.ifBlank { "—" })
                     KeyValueRow("Ana sistem ABIsi", environment.hostAbiList.ifBlank { "—" }, mono = true)
+                    KeyValueRow("Bildirilen 32-bit", environment.declaredAbi32.ifBlank { "—" }, mono = true)
+                    KeyValueRow(
+                        "32-bit testi",
+                        "${environment.native32.label} — ${environment.native32.detail}",
+                    )
+                    KeyValueRow(
+                        "Userland",
+                        if (environment.runtimeInstalled) "kurulu (API ${environment.environmentApiLevel})" else "kurulmadı",
+                    )
                     KeyValueRow("tar", if (environment.tarAvailable) "var" else "yok")
                     KeyValueRow(
                         "Boş alan",
@@ -138,6 +151,26 @@ fun SettingsScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onInstallRuntime, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Rounded.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        if (environment.runtimeInstalled) "Android 13 imajını yeniden kur"
+                        else "Kur (Android 13 · 32-bit)",
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.triango.mualiy.larp.arm.core.settings.RuntimeVariant.entries.forEach { v ->
+                        TogglePill(
+                            label = v.label.substringAfter("· ").trim(),
+                            selected = settings.runtimeVariant == v,
+                            onClick = { onVariant(v) },
+                        )
+                    }
+                }
+                OutlinedButton(onClick = onReinstallFromCache, modifier = Modifier.fillMaxWidth()) {
+                    Text("Önbellekteki imajı yeniden yerleştir")
+                }
                 Button(onClick = onPrepareEnvironment, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Storage, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))

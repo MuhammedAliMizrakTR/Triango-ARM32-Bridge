@@ -52,6 +52,9 @@ data class TransferUiState(
     val method: TransferMethod = TransferMethod.Apk,
     val selected: PackageInfo? = null,
     val showSystem: Boolean = false,
+    /** APKs chosen with the system file picker, installed as-is. */
+    val pickedApks: List<PickedApk> = emptyList(),
+    val installing: Boolean = false,
 ) {
     val filtered: List<PackageInfo>
         get() {
@@ -266,6 +269,88 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun selectTransferTarget(pkg: PackageInfo?) {
         _transfer.value = _transfer.value.copy(selected = pkg)
+    }
+
+    /** Describes the URIs returned by the system file picker and stores them. */
+    fun addPickedApkUris(uris: List<android.net.Uri>) {
+        viewModelScope.launch {
+            val described = runCatching {
+                uris.map { graph.apkInstaller.describe(it) }
+            }.getOrElse {
+                toast("APK okunamadı: ${it.message}")
+                emptyList()
+            }
+            _transfer.value = _transfer.value.copy(pickedApks = described)
+        }
+    }
+
+    fun clearPickedApks() {
+        _transfer.value = _transfer.value.copy(pickedApks = emptyList())
+    }
+
+    /** Installs the picked APK(s) into the Triango environment. */
+    fun installPickedApks() {
+        val apks = _transfer.value.pickedApks
+        if (apks.isEmpty()) {
+            toast("Önce bir APK seçin")
+            return
+        }
+        _transfer.value = _transfer.value.copy(installing = true)
+        jobRunner.run(
+            title = "APK kuruluyor",
+            subtitle = apks.first().displayName,
+            steps = graph.apkInstaller.steps,
+        ) {
+            graph.apkInstaller.install(apks, this)
+            _transfer.value = _transfer.value.copy(pickedApks = emptyList(), installing = false)
+            loadTransferCandidates()
+            loadApps(force = true)
+            "APK kuruldu"
+        }
+    }
+
+    // ------------------------------------------------------------- installer
+
+    /** One-tap: download + verify + extract + place the Android 13 32-bit runtime. */
+    fun installRuntime(variant: RuntimeVariant) {
+        graph.settings.update {
+            it.copy(runtimeVariant = variant, runtimeImageUrl = variant.armUrl)
+        }
+        jobRunner.run(
+            title = "Android 13 32-bit ortamı kuruluyor",
+            subtitle = variant.label,
+            steps = graph.installer.steps,
+        ) {
+            graph.installer.install(variant, this) { bytes, total, _ ->
+                // Progress is surfaced through the step detail + log by the caller.
+                if (total > 0) {
+                    val pct = (bytes * 100 / total).toInt()
+                    if (pct % 5 == 0) log("indiriliyor … $pct %")
+                }
+            }
+            graph.settings.update {
+                it.copy(runtimeInstalledAt = System.currentTimeMillis())
+            }
+            refreshEnvironment()
+            loadApps(force = true)
+            "Android 13 32-bit ortam hazır"
+        }
+    }
+
+    fun reinstallRuntimeFromCache() {
+        jobRunner.run(
+            title = "Yeniden kurulum",
+            subtitle = "İndirilen imajdan",
+            steps = listOf("Arşiv açılıyor", "Sistem yerleştiriliyor", "Userland hazırlanıyor"),
+        ) {
+            graph.installer.reinstallFromCache(this)
+            refreshEnvironment()
+            "Yeniden kuruldu"
+        }
+    }
+
+    fun setRuntimeVariant(variant: RuntimeVariant) {
+        graph.settings.update { it.copy(runtimeVariant = variant, runtimeImageUrl = variant.armUrl) }
     }
 
     fun startTransfer(pkg: PackageInfo, method: TransferMethod) {

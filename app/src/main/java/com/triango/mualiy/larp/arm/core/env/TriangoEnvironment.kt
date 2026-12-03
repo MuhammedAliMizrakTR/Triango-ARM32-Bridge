@@ -21,22 +21,31 @@ data class EnvironmentSnapshot(
     val rootManager: String = "—",
     val rootfsPath: String = "",
     val rootfsPresent: Boolean = false,
+    /** True once the Android 13 userland (`system/bin/linker`, `build.prop`) is in place. */
+    val runtimeInstalled: Boolean = false,
     val environmentApiLevel: Int = 0,
     val environmentAbi: String = "",
     val hostAbiList: String = "",
-    val supports32BitRuntime: Boolean = false,
+    val declaredAbi32: String = "",
+    val native32: Native32Result = Native32Result(),
     val chrootEnabled: Boolean = false,
     val busybox: Boolean = false,
     val tarAvailable: Boolean = false,
+    val loopMount: Boolean = false,
     val freeBytes: Long = -1,
     val notes: List<String> = emptyList(),
 ) {
-    val ready: Boolean get() = rootAccess && rootfsPresent
+    /** Root + a usable Android 13 userland inside the Triango root. */
+    val ready: Boolean get() = rootAccess && rootfsPresent && runtimeInstalled
+
+    /** Kernel can execute 32-bit ARM code (proved by running an ELF). */
+    val canRun32Bit: Boolean get() = native32.status == Native32Status.Working
 }
 
 class EnvironmentProbe(
     private val shell: RootShell,
     private val settings: TriangoSettings,
+    private val native32Probe: Native32Probe,
 ) {
 
     /** Executes [command] in the Triango environment when chroot is enabled. */
@@ -73,27 +82,49 @@ class EnvironmentProbe(
         val rootfsOk = shell.exec("test -d ${Shell.quote(rootfs)} && echo yes").stdout.contains("yes")
 
         val hostAbi = shell.exec("getprop ro.product.cpu.abilist").stdout.trim()
-        val supported = shell.exec("getprop ro.product.cpu.abilist32").stdout.trim()
-        val envProps = if (rootfsOk) {
-            shell.exec(wrap("getprop ro.build.version.sdk; getprop ro.product.cpu.abi"))
+        val declared32 = shell.exec("getprop ro.product.cpu.abilist32").stdout.trim()
+
+        // The userland is "installed" only when a 32-bit linker and build.prop
+        // exist inside the root; an empty directory tree is not a runtime.
+        val linker = shell.exec(
+            "test -e ${Shell.quote("$rootfs/system/bin/linker")} && echo linker; " +
+                "test -e ${Shell.quote("$rootfs/system/bin/linker64")} && echo linker64; " +
+                "test -e ${Shell.quote("$rootfs/system/build.prop")} && echo prop",
+        ).stdout
+        val runtimeInstalled = linker.contains("linker") && linker.contains("prop")
+
+        val envApi = if (runtimeInstalled) {
+            shell.exec("grep -m1 'ro.build.version.sdk=' ${Shell.quote("$rootfs/system/build.prop")}")
+                .stdout.substringAfter('=', "").trim().toIntOrNull() ?: 0
         } else {
-            ShellResult("getprop", 1, "", "rootfs yok")
+            0
         }
-        val envLines = envProps.stdoutLines()
-        val envApi = envLines.getOrNull(0)?.toIntOrNull() ?: 0
-        val envAbi = envLines.getOrNull(1).orEmpty()
+        val envAbi = if (runtimeInstalled) {
+            shell.exec("grep -m1 'ro.product.cpu.abi=' ${Shell.quote("$rootfs/system/build.prop")}")
+                .stdout.substringAfter('=', "").trim()
+        } else {
+            ""
+        }
+
+        val native32 = native32Probe.probe(declared32)
         val tar = shell.exec("command -v tar || toybox --list | grep -qx tar && echo toybox-tar").stdout.trim()
         val busybox = shell.exec("command -v busybox").stdout.isNotBlank()
+        val loop = shell.exec("test -e /dev/block/loop0 && echo loop || echo noloop").stdout.contains("loop")
         val free = shell.exec("df -k ${Shell.quote(rootfs)} 2>/dev/null | tail -n 1")
             .stdout.trim().split(Regex("\\s+")).getOrNull(3)?.toLongOrNull()?.times(1024) ?: -1
 
-        val supports32 = supported.split(',').any { it.trim().startsWith("armeabi") } ||
-            hostAbi.split(',').any { it.trim().startsWith("armeabi") }
-
         val notes = buildList {
-            if (!rootfsOk) add("Triango kök dizini ($rootfs) bulunamadı; ortam henüz kurulmamış.")
-            if (envApi != 0 && envApi != 33) add("Ortam API $envApi bildiriyor, hedef Android 13 (API 33).")
-            if (!supports32) add("Cihaz 32-bit ABI bildirmiyor; eski uygulamalar çalışmayabilir.")
+            if (!rootfsOk) add("Triango kök dizini ($rootfs) bulunamadı; kurulum gerekli.")
+            else if (!runtimeInstalled) add("Android 13 32-bit userland henüz kurulmadı.")
+            if (runtimeInstalled && envApi != 0 && envApi != 33) {
+                add("Ortam API $envApi bildiriyor, hedef Android 13 (API 33).")
+            }
+            if (native32.status == Native32Status.Unsupported) {
+                add("Çekirdek 32-bit ELF çalıştırmıyor (CONFIG_COMPAT yok); yalnızca 64-bit uygulamalar çalışır.")
+            }
+            if (native32.status == Native32Status.Unknown) {
+                add("32-bit testi tamamlanamadı: ${native32.detail}")
+            }
         }
 
         return EnvironmentSnapshot(
@@ -101,13 +132,16 @@ class EnvironmentProbe(
             rootManager = manager,
             rootfsPath = rootfs,
             rootfsPresent = rootfsOk,
+            runtimeInstalled = runtimeInstalled,
             environmentApiLevel = envApi,
             environmentAbi = envAbi,
             hostAbiList = hostAbi,
-            supports32BitRuntime = supports32,
+            declaredAbi32 = declared32,
+            native32 = native32,
             chrootEnabled = settings.useChroot,
             busybox = busybox,
             tarAvailable = tar.isNotBlank(),
+            loopMount = loop,
             freeBytes = free,
             notes = notes,
         )

@@ -67,7 +67,11 @@ import com.triango.mualiy.larp.arm.ui.viewmodel.HomeUiState
 fun HomeScreen(
     state: HomeUiState,
     environment: EnvironmentSnapshot,
+    runtimeVariant: com.triango.mualiy.larp.arm.core.settings.RuntimeVariant,
     backups: Set<String>,
+    onVariant: (com.triango.mualiy.larp.arm.core.settings.RuntimeVariant) -> Unit,
+    onInstallRuntime: () -> Unit,
+    onReinstallFromCache: () -> Unit,
     onRefresh: () -> Unit,
     onQueryChange: (String) -> Unit,
     onOpenApp: (PackageInfo) -> Unit,
@@ -110,6 +114,17 @@ fun HomeScreen(
                     Icon(Icons.Rounded.Settings, contentDescription = "Ayarlar")
                 }
             }
+        }
+
+        item {
+            SetupCard(
+                environment = environment,
+                variant = runtimeVariant,
+                onVariant = onVariant,
+                onInstall = onInstallRuntime,
+                onReinstallFromCache = onReinstallFromCache,
+                onOpenSettings = onOpenSettings,
+            )
         }
 
         item { RuntimeHero(environment, apps = state.apps, onOpenSettings = onOpenSettings) }
@@ -177,16 +192,6 @@ fun HomeScreen(
                     title = "Root erişimi gerekli",
                     body = "Magisk, KernelSU veya APatch üzerinden Triango'ya root izni verin. " +
                         "Uygulama sistem dosyalarına dokunmaz; yalnızca Triango ortamındaki paketleri yönetir.",
-                )
-            }
-        } else if (!environment.rootfsPresent) {
-            item {
-                InfoCard(
-                    tone = Tone.Warning,
-                    icon = Icons.Rounded.Storage,
-                    title = "Triango ortamı bulunamadı",
-                    body = "32-bit Android 13 kök dizini (${environment.rootfsPath}) hazır değil. " +
-                        "Kurulum tamamlanana kadar listeleme ve yönetim çalışmaz.",
                 )
             }
         }
@@ -262,14 +267,24 @@ private fun RuntimeHero(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            if (environment.ready) "Ortam hazır" else "Ortam hazırlanıyor",
+                            when {
+                                environment.ready -> "Ortam hazır"
+                                environment.runtimeInstalled -> "Ortam doğrulanıyor"
+                                environment.rootfsPresent -> "Ortam yapılandırılıyor"
+                                else -> "Kurulum gerekli"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            "Android ${if (environment.environmentApiLevel > 0) environment.environmentApiLevel else 13}" +
-                                " · 32-bit · ${environment.environmentAbi.ifBlank { "armeabi-v7a" }}",
+                            buildString {
+                                append("Cihaz API ").append(environment.hostAbiList.ifBlank { "—" })
+                                if (environment.runtimeInstalled) {
+                                    append(" · Ortam API ").append(environment.environmentApiLevel)
+                                }
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
                     StatusPill(
@@ -295,8 +310,12 @@ private fun RuntimeHero(
                         icon = Icons.Rounded.Android,
                     )
                     StatusPill(
-                        if (environment.supports32BitRuntime) "32-bit destekli" else "32-bit yok",
-                        if (environment.supports32BitRuntime) Tone.Success else Tone.Danger,
+                        text = environment.native32.label,
+                        tone = when (environment.native32.status) {
+                            com.triango.mualiy.larp.arm.core.env.Native32Status.Working -> Tone.Success
+                            com.triango.mualiy.larp.arm.core.env.Native32Status.Unsupported -> Tone.Danger
+                            else -> Tone.Warning
+                        },
                     )
                     StatusPill(
                         if (environment.tarAvailable) "tar hazır" else "tar yok",
