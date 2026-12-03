@@ -78,9 +78,13 @@ class RuntimeInstaller(
 
         // 0 — preflight -------------------------------------------------------
         session.step(0, images.absolutePath)
+        // The image is downloaded by the *app* process, while every other step
+        // runs as root.  Root creates the directory as 0755 root:root, so the
+        // app cannot even create the .part file (EACCES).  Hand the download
+        // directory to our own UID before touching the network.
+        claimDownloadDir(images, session)
         val freeKb = shell.exec(
-            "mkdir -p ${Shell.quote(images.absolutePath)} && " +
-                "df -k ${Shell.quote(images.absolutePath)} | tail -1 | awk '{print \$4}'",
+            "df -k ${Shell.quote(images.absolutePath)} | tail -1 | awk '{print \$4}'",
         ).stdout.trim().toLongOrNull() ?: 0
         val neededKb = variant.sizeMb * 1024L + 512L * 1024L
         if (freeKb in 1 until neededKb) {
@@ -199,6 +203,44 @@ class RuntimeInstaller(
         return "Android $api · 32-bit ortam kuruldu"
     }
 
+    /**
+     * Makes [dir] writable by this app's own UID.
+     *
+     * Downloads run in-process (`HttpURLConnection` + `FileOutputStream`), so
+     * the directory has to belong to the app; extraction and placement stay
+     * root-only.  When the chown fails (some kernels refuse it under SELinux)
+     * we fall back to 0777 and report the exact reason, because a silent
+     * "connection lost" retry loop is what made this bug hard to see.
+     */
+    private suspend fun claimDownloadDir(dir: File, session: JobRunner.Session?) {
+        val uid = android.os.Process.myUid()
+        dir.mkdirs()
+        val claim = shell.exec(
+            "mkdir -p ${Shell.quote(dir.absolutePath)} && " +
+                "chown $uid:$uid ${Shell.quote(dir.absolutePath)} && " +
+                "chmod 0770 ${Shell.quote(dir.absolutePath)}",
+        )
+        if (!claim.ok) {
+            val relaxed = shell.exec(
+                "chmod 0777 ${Shell.quote(dir.absolutePath)} && " +
+                    "chmod 0666 ${Shell.quote(dir.absolutePath)}/*.zip* 2>/dev/null ; true",
+            )
+            session?.log("İndirme klasörü sahiplenilemedi (${claim.firstError()}), izinler gevşetildi")
+            if (!relaxed.ok) {
+                throw JobFailure(
+                    "İndirme klasörü yazılabilir yapılamadı: ${dir.absolutePath} — " +
+                        claim.firstError(),
+                )
+            }
+        }
+        if (!dir.canWrite()) {
+            throw JobFailure(
+                "İndirme klasörüne yazılamıyor: ${dir.absolutePath}. " +
+                    "Ayarlar → İndirme klasörü yolunu değiştirin veya uygulama verilerini temizleyin.",
+            )
+        }
+    }
+
     // ---------------------------------------------------------------- downloads
 
     /**
@@ -249,6 +291,20 @@ class RuntimeInstaller(
                 transfer(connection, part, append, progress, onPercent)
                 connection.disconnect()
             } catch (e: IOException) {
+                val text = (e.message ?: "") + " " + (e.cause?.message ?: "")
+                val denied = "EACCES" in text || "Permission denied" in text ||
+                    "EROFS" in text || "Read-only" in text
+                if (denied) {
+                    // Not a network problem: repair the directory once, then retry.
+                    session.log("Yazma izni yok, klasör onarılıyor: ${target.parent}")
+                    claimDownloadDir(File(target.parent!!), session)
+                    if (attempt >= MAX_ATTEMPTS) {
+                        throw JobFailure(
+                            "İndirme dosyası yazılamadı: ${target.absolutePath} — ${e.message}",
+                        )
+                    }
+                    continue
+                }
                 if (attempt >= MAX_ATTEMPTS) {
                     throw JobFailure("İndirme tamamlanamadı (${target.name}): ${e.message}")
                 }
@@ -272,6 +328,10 @@ class RuntimeInstaller(
                 continue
             }
             part.renameTo(target)
+            shell.exec(
+                "chown 0:0 ${Shell.quote(target.absolutePath)} ; " +
+                    "chmod 0644 ${Shell.quote(target.absolutePath)} ; true",
+            )
             progress.onProgress(target.length(), target.length(), "tamamlandı")
             onPercent(100)
             session.log("${target.name} · ${Shell.humanBytes(target.length())}")

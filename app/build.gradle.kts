@@ -21,9 +21,21 @@ android {
         applicationId = "com.triango.mualiy.larp.arm"
         minSdk = 31
         targetSdk = 37
-        versionCode = 4
-        versionName = "2.1.2-neutral"
+        versionCode = 5
+        versionName = "2.2.0-neutral"
         vectorDrawables.useSupportLibrary = true
+
+        // The arm32 engine (nativebridge/engine) is compiled straight into the
+        // APK, so 32-bit code can run even where the kernel refuses it.
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_STL=c++_static")
+                cFlags += listOf("-O2")
+            }
+        }
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     buildTypes {
@@ -48,6 +60,15 @@ android {
         compose = true
         buildConfig = true
     }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
+    ndkVersion = "27.2.12479018"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

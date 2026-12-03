@@ -38,8 +38,14 @@ data class EnvironmentSnapshot(
     /** Root + a usable Android 13 userland inside the Triango root. */
     val ready: Boolean get() = rootAccess && rootfsPresent && runtimeInstalled
 
-    /** Kernel can execute 32-bit ARM code (proved by running an ELF). */
-    val canRun32Bit: Boolean get() = native32.status == Native32Status.Working
+    /**
+     * arm32 binaries can run: either natively (kernel AArch32) or through the
+     * bundled Triango engine (translation).
+     */
+    val canRun32Bit: Boolean get() = native32.usable
+
+    /** True when the kernel needs the engine to run arm32 code. */
+    val needsBridge: Boolean get() = native32.emulated
 }
 
 class EnvironmentProbe(
@@ -122,11 +128,15 @@ class EnvironmentProbe(
             if (runtimeInstalled && envApi != 0 && envApi != 33) {
                 add("Ortam API $envApi bildiriyor, hedef Android 13 (API 33).")
             }
+            if (native32.status == Native32Status.Bridged) {
+                add(
+                    "Çekirdek 32-bit kodu yürütemiyor; Triango motoru aynı ARM32 ELF'i çevirerek " +
+                        "çalıştırdı (${native32.engineDetail}).",
+                )
+            }
             if (native32.status == Native32Status.Unsupported) {
                 add(
-                    "Bu cihazın çekirdeği 32-bit ARM kodu yürütemiyor (gerçek ELF testi başarısız): " +
-                        "stok hâlde arm32 uygulama çalışmaz. Triango 32-bit kullanıcı alanını kurar ve " +
-                        "yönetir; yürütme çekirdek tarafından reddedilirse uygulamalar açılmaz.",
+                    "Ne çekirdek ne de Triango motoru ARM32 ELF çalıştıramadı: ${native32.detail}",
                 )
             }
             if (native32.status == Native32Status.Unknown) {

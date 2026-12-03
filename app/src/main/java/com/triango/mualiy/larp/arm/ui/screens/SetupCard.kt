@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Warning
@@ -62,11 +63,13 @@ fun SetupCard(
     val setupJob = job?.takeIf { it.running && it.steps.size >= 5 && it.title.contains("Kur", ignoreCase = true) }
     val rootOk = environment.rootAccess
     val canRun32 = environment.canRun32Bit
-    // Installing on a device whose kernel cannot execute ARM32 code would produce
-    // a "ready" environment that never launches an app; say so before the user
-    // waits for a 1 GB download.
+    // The engine covers kernels without AArch32, so "blocked" now means *both*
+    // routes failed — that is the only case worth a warning before a 1 GB
+    // download.
     val kernelBlocks = environment.native32.status ==
         com.triango.mualiy.larp.arm.core.env.Native32Status.Unsupported
+    val bridged = environment.native32.status ==
+        com.triango.mualiy.larp.arm.core.env.Native32Status.Bridged
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -146,27 +149,35 @@ fun SetupCard(
                 CheckRow(
                     "32-bit yürütme",
                     when {
-                        canRun32 -> "çalışıyor (ARM32 ELF testi)"
-                        environment.native32.status == com.triango.mualiy.larp.arm.core.env.Native32Status.Unsupported ->
-                            "desteklenmiyor"
+                        bridged -> "köprü etkin (ARM32 ELF çevrildi)"
+                        canRun32 -> "çalışıyor (çekirdek AArch32)"
+                        kernelBlocks -> "desteklenmiyor"
                         else -> environment.native32.detail.ifBlank { "test edilecek" }
                     },
                     canRun32,
-                    neutralWhenFalse = environment.native32.status !=
-                        com.triango.mualiy.larp.arm.core.env.Native32Status.Unsupported,
+                    neutralWhenFalse = !kernelBlocks,
                 )
                 CheckRow("Loop mount", if (environment.loopMount) "hazır" else "sınırlı", environment.loopMount, neutralWhenFalse = true)
                 CheckRow("İndirme alanı", if (environment.freeBytes > 0) com.triango.mualiy.larp.arm.core.shell.Shell.humanBytes(environment.freeBytes) else "—", environment.freeBytes > 3_000_000_000)
             }
 
+            if (bridged && needsSetup) {
+                InfoCard(
+                    tone = Tone.Accent,
+                    icon = Icons.Rounded.Bolt,
+                    title = "Çekirdek 32-bit desteklemiyor — Triango köprüsü devrede",
+                    body = "Gerçek ARM32 ELF testi çekirdekte başarısız oldu, ama Triango motoru aynı " +
+                        "dosyayı çalıştırdı (${environment.native32.engineDetail}). 32-bit uygulamalar " +
+                        "çevrilerek çalışır; yerel hızdan yavaş olabilir.",
+                )
+            }
             if (kernelBlocks && needsSetup) {
                 InfoCard(
                     tone = Tone.Danger,
                     icon = Icons.Rounded.Warning,
-                    title = "Bu cihazın çekirdeği 32-bit kodu yürütemiyor",
-                    body = "Gerçek ARM32 ELF testi başarısız oldu (${environment.native32.detail}). " +
-                        "Android 13 kullanıcı alanı kurulabilir ve dosyaları yönetilebilir, ancak " +
-                        "32-bit uygulamalar çekirdek tarafından reddedileceği için açılmayabilir.",
+                    title = "32-bit yürütme kullanılamıyor",
+                    body = "Ne çekirdek ne de Triango motoru ARM32 ELF çalıştırabildi " +
+                        "(${environment.native32.detail}).",
                 )
             }
 

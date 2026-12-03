@@ -1,6 +1,7 @@
 package com.triango.mualiy.larp.arm.core.env
 
 import android.content.Context
+import com.triango.mualiy.larp.arm.core.arm32.Arm32Engine
 import com.triango.mualiy.larp.arm.core.shell.RootShell
 import com.triango.mualiy.larp.arm.core.shell.Shell
 import com.triango.mualiy.larp.arm.core.shell.ShellResult
@@ -10,10 +11,17 @@ import kotlinx.coroutines.withContext
 
 /** Verdict of the real 32-bit execution test. */
 enum class Native32Status {
-    /** A 32-bit ARM ELF really ran and printed its marker. */
+    /** A 32-bit ARM ELF ran natively: the kernel still has AArch32 support. */
     Working,
 
-    /** The kernel refused to execute the ELF (no COMPAT / no 32-bit support). */
+    /**
+     * The kernel refused the ELF (no AArch32 EL0 — Oryon and friends), but the
+     * bundled Triango engine executed the very same binary.  arm32 code runs,
+     * just translated instead of natively.
+     */
+    Bridged,
+
+    /** Neither the kernel nor the engine could run it. */
     Unsupported,
 
     /** The file could not be staged or executed (root, SELinux, I/O). */
@@ -25,13 +33,23 @@ data class Native32Result(
     val detail: String = "",
     val declaredAbi32: String = "",
     val kernelCompat: Boolean = false,
+    /** What the Triango engine printed when it ran the same ELF. */
+    val engineDetail: String = "",
 ) {
     val label: String
         get() = when (status) {
             Native32Status.Working -> "32-bit çalışıyor"
+            Native32Status.Bridged -> "32-bit köprüde"
             Native32Status.Unsupported -> "32-bit yok"
             Native32Status.Unknown -> "32-bit belirsiz"
         }
+
+    /** True when arm32 binaries can run at all, natively or translated. */
+    val usable: Boolean
+        get() = status == Native32Status.Working || status == Native32Status.Bridged
+
+    /** True when an emulation engine is doing the work. */
+    val emulated: Boolean get() = status == Native32Status.Bridged
 }
 
 /**
@@ -74,19 +92,41 @@ class Native32Probe(
 
         val run = shell.exec(target, timeoutMs = 10_000)
         val ran = run.stdout.contains("triango32") && run.ok
+        shell.exec("rm -f $target")
+
+        // The kernel route is only half the answer: on an Oryon SoC the ELF is
+        // refused, yet the bundled engine executes the identical file.  Probe
+        // the engine regardless so the UI can say which path is in use.
+        val engine = Arm32Engine.probe(context)
+        val engineDetail = if (engine.ok) {
+            "motor: \"${engine.output}\" (çıkış ${engine.exitCode})"
+        } else {
+            "motor: ${engine.output}"
+        }
+
         val result = when {
             ran -> Native32Result(
                 status = Native32Status.Working,
-                detail = "ARM32 ELF çalıştı (çekirdek COMPAT etkin)",
+                detail = "ARM32 ELF çekirdekte çalıştı (AArch32 etkin)",
                 declaredAbi32 = declaredAbi32,
                 kernelCompat = true,
+                engineDetail = engineDetail,
+            )
+
+            engine.ok -> Native32Result(
+                status = Native32Status.Bridged,
+                detail = "Çekirdek ARM32'yi reddetti; Triango motoru aynı ELF'i çalıştırdı",
+                declaredAbi32 = declaredAbi32,
+                kernelCompat = kernelCompat(),
+                engineDetail = engineDetail,
             )
 
             looksLikeExecRejection(run) -> Native32Result(
                 status = Native32Status.Unsupported,
-                detail = "Çekirdek ARM32 ELF'i reddetti: ${run.firstError()}",
+                detail = "Çekirdek reddetti ve motor çalıştıramadı: ${run.firstError()}",
                 declaredAbi32 = declaredAbi32,
                 kernelCompat = kernelCompat(),
+                engineDetail = engineDetail,
             )
 
             else -> Native32Result(
@@ -94,9 +134,9 @@ class Native32Probe(
                 detail = "Probe çıktısı okunamadı (${run.exitCode})",
                 declaredAbi32 = declaredAbi32,
                 kernelCompat = kernelCompat(),
+                engineDetail = engineDetail,
             )
         }
-        shell.exec("rm -f $target")
         result
     }
 

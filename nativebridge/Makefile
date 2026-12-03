@@ -15,10 +15,11 @@ BUILD := build
 LIB_SRCS := lib/nb_triango.c lib/nb_engine.c lib/nb_elf.c
 ENGINE_SRCS := engine/mem32.c engine/shims.c engine/arm32_cpu.c \
 	       engine/arm32_elf.c engine/trampoline.c engine/vfp.c \
+	       engine/linux_abi.c engine/linux_proc.c \
 	       engine/jit.c engine/jit_x64.c engine/jit_a64.c \
 	       engine/triango_engine.c
 
-.PHONY: all lib test engine engine-test clean
+.PHONY: all lib test engine engine-test elf-run-test clean
 
 all: lib
 
@@ -62,6 +63,17 @@ else
 	$(ARM_CC) -shared -fPIC -O2 -fno-stack-protector -fno-builtin \
 		-Wl,--hash-style=sysv -o $@ engine/tests/guest_fns.c
 endif
+
+# Executes the real app/src/main/assets/triango_probe32 ARM32 ELF through the
+# Linux ABI layer: the same file the kernel refuses on AArch32-less SoCs.
+$(BUILD)/test_run_elf: engine/tests/test_run_elf.c \
+		$(filter-out engine/triango_engine.c,$(ENGINE_SRCS)) | $(BUILD)
+	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ engine/tests/test_run_elf.c \
+		$(filter-out engine/triango_engine.c,$(ENGINE_SRCS)) -lpthread -lm
+
+elf-run-test: $(BUILD)/test_run_elf
+	./$(BUILD)/test_run_elf ../app/src/main/assets/triango_probe32
+	TRIANGO_NO_JIT=1 ./$(BUILD)/test_run_elf ../app/src/main/assets/triango_probe32
 
 engine-test: $(BUILD)/test_engine $(BUILD)/guest_fns.so
 	@if [ -n "$(ARM_CC)" ] && [ -s $(BUILD)/guest_fns.so ]; then \

@@ -72,6 +72,7 @@ void t32_shim_install_builtins(t32_space *sp);
 #define T32_TRAP_MEM 2     /* bad guest memory access */
 #define T32_TRAP_SVC 3     /* SVC/BKPT reached */
 #define T32_TRAP_LIMIT 4   /* instruction budget exceeded */
+#define T32_TRAP_EXIT 5    /* guest called exit()/exit_group() */
 
 typedef struct {
 	uint32_t r[16];
@@ -84,6 +85,19 @@ typedef struct {
 	uint32_t s[32];    /* VFP s0..s31 (d[i] = s[2i],s[2i+1]) */
 	uint32_t fpscr;
 } t32_cpu;
+
+/* Linux ARM EABI syscall dispatch (linux_abi.c).  `nr` is r7, args are
+ * r0..r5.  Returns the guest r0 value (negative = -errno).  exit() sets
+ * cpu->trap = T32_TRAP_EXIT and stops the interpreter. */
+int32_t t32_linux_dispatch(t32_cpu *c, uint32_t nr, uint32_t a0, uint32_t a1,
+			   uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5);
+
+/* Runs an arm32 ELF executable (ET_EXEC / ET_DYN) to completion with
+ * emulated syscalls.  Returns 0 when the guest exited normally and stores its
+ * status in *exit_code; negative on failure with a message in err. */
+int t32_linux_run_file(t32_space *mem, const char *path, int argc, char **argv,
+		       char **envp, t32_cpu *cpu, int *exit_code, char *err,
+		       size_t errlen);
 
 /* VFP/NEON execution (vfp.c).  Returns 1 when `insn` was handled. */
 int t32_vfp_exec(t32_cpu *c, uint32_t pc, uint32_t insn, uint32_t *npc);

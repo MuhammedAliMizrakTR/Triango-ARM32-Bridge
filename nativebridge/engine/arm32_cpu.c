@@ -656,8 +656,16 @@ static int exec_arm(t32_cpu *c, uint32_t pc, uint32_t insn, uint32_t *npc)
 		return arm_dp(c, pc, insn, npc);
 	}
 	/* SVC / BKPT / coprocessor (VFP) */
-	if ((insn & 0x0F000000u) == 0x0F000000u)
-		return t32_fault(c, T32_TRAP_SVC, pc, insn);
+	if ((insn & 0x0F000000u) == 0x0F000000u) {
+		int32_t rv = t32_linux_dispatch(c, c->r[7], c->r[0], c->r[1],
+						 c->r[2], c->r[3], c->r[4], c->r[5]);
+
+		c->r[0] = (uint32_t)rv;
+		if (c->trap)
+			return -1;
+		*npc = pc + 4;
+		return 0;
+	}
 	if ((insn & 0x0E000000u) == 0x0C000000u ||
 	    (insn & 0x0F000010u) == 0x0E000010u) {
 		if (t32_vfp_exec(c, pc, insn, npc))
@@ -987,8 +995,16 @@ static int thumb16(t32_cpu *c, uint32_t pc, uint32_t insn, uint32_t *npc)
 	if ((insn & 0xF000u) == 0xD000u) {
 		uint32_t cond = (insn >> 8) & 0xfu;
 
-		if (cond == 0xF) /* SVC */
-			return t32_fault(c, T32_TRAP_SVC, pc, insn);
+		if (cond == 0xF) { /* SVC */
+			int32_t rv = t32_linux_dispatch(c, c->r[7], c->r[0], c->r[1],
+							c->r[2], c->r[3], c->r[4], c->r[5]);
+
+			c->r[0] = (uint32_t)rv;
+			if (c->trap)
+				return -1;
+			*npc = pc + 2;
+			return 0;
+		}
 		if (cond == 0xE)
 			return t32_fault(c, T32_TRAP_UNDEF, pc, insn);
 		if (cond_ok(c, cond)) {

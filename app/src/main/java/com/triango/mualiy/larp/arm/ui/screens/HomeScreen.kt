@@ -315,6 +315,7 @@ private fun RuntimeHero(
                         text = environment.native32.label,
                         tone = when (environment.native32.status) {
                             com.triango.mualiy.larp.arm.core.env.Native32Status.Working -> Tone.Success
+                            com.triango.mualiy.larp.arm.core.env.Native32Status.Bridged -> Tone.Accent
                             com.triango.mualiy.larp.arm.core.env.Native32Status.Unsupported -> Tone.Danger
                             else -> Tone.Warning
                         },

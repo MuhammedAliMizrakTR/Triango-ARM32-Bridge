@@ -128,8 +128,15 @@ fun SettingsScreen(
                     KeyValueRow("Ana sistem ABIsi", environment.hostAbiList.ifBlank { "—" }, mono = true)
                     KeyValueRow("Bildirilen 32-bit", environment.declaredAbi32.ifBlank { "—" }, mono = true)
                     KeyValueRow(
-                        "32-bit testi",
+                        "32-bit testi (çekirdek)",
                         "${environment.native32.label} — ${environment.native32.detail}",
+                    )
+                    KeyValueRow(
+                        "32-bit motoru",
+                        environment.native32.engineDetail.ifBlank {
+                            com.triango.mualiy.larp.arm.core.arm32.Arm32Engine.info()
+                        },
+                        mono = true,
                     )
                     KeyValueRow(
                         "Userland",

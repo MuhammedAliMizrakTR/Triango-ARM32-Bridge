@@ -44,6 +44,24 @@ jobs:
       - name: Show toolchain
         run: ./gradlew --version
 
+      # The arm32 engine is compiled into the APK from nativebridge/engine by
+      # CMake; without the NDK the build silently loses 32-bit execution.
+      - name: Set up Android NDK
+        id: ndk
+        continue-on-error: true
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "ndk;27.2.12479018" "cmake;3.22.1" >/tmp/ndk.log 2>&1 || true
+          ls "$ANDROID_HOME/ndk" || true
+
+      # Proves on the CI runner itself that the engine executes a real ARM32 ELF
+      # (the exact probe the phone's kernel refuses).
+      - name: Engine self-test (ARM32 ELF through the Linux ABI)
+        run: make -C nativebridge elf-run-test
+
+      - name: Engine unit tests (JIT + interpreter)
+        run: make -C nativebridge engine-test
+
       - name: Assemble (debug)
         id: assemble
         continue-on-error: true
