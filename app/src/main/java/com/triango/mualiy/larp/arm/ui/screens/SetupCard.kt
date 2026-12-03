@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.triango.mualiy.larp.arm.core.env.EnvironmentSnapshot
 import com.triango.mualiy.larp.arm.core.model.JobState
 import com.triango.mualiy.larp.arm.core.settings.RuntimeVariant
+import com.triango.mualiy.larp.arm.ui.components.InfoCard
 import com.triango.mualiy.larp.arm.ui.components.StatusPill
 import com.triango.mualiy.larp.arm.ui.components.Tone
 
@@ -60,6 +62,11 @@ fun SetupCard(
     val setupJob = job?.takeIf { it.running && it.steps.size >= 5 && it.title.contains("Kur", ignoreCase = true) }
     val rootOk = environment.rootAccess
     val canRun32 = environment.canRun32Bit
+    // Installing on a device whose kernel cannot execute ARM32 code would produce
+    // a "ready" environment that never launches an app; say so before the user
+    // waits for a 1 GB download.
+    val kernelBlocks = environment.native32.status ==
+        com.triango.mualiy.larp.arm.core.env.Native32Status.Unsupported
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -103,7 +110,7 @@ fun SetupCard(
                 if (setupJob != null) {
                     StatusPill("kuruluyor", Tone.Accent)
                 } else if (needsSetup) {
-                    Button(onClick = onInstall, enabled = rootOk) {
+                    Button(onClick = onInstall, enabled = rootOk && !kernelBlocks) {
                         Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
                         Text("Kur")
@@ -150,6 +157,17 @@ fun SetupCard(
                 )
                 CheckRow("Loop mount", if (environment.loopMount) "hazır" else "sınırlı", environment.loopMount, neutralWhenFalse = true)
                 CheckRow("İndirme alanı", if (environment.freeBytes > 0) com.triango.mualiy.larp.arm.core.shell.Shell.humanBytes(environment.freeBytes) else "—", environment.freeBytes > 3_000_000_000)
+            }
+
+            if (kernelBlocks && needsSetup) {
+                InfoCard(
+                    tone = Tone.Danger,
+                    icon = Icons.Rounded.Warning,
+                    title = "Bu cihazın çekirdeği 32-bit kodu yürütemiyor",
+                    body = "Gerçek ARM32 ELF testi başarısız oldu (${environment.native32.detail}). " +
+                        "Android 13 kullanıcı alanı kurulabilir ve dosyaları yönetilebilir, ancak " +
+                        "32-bit uygulamalar çekirdek tarafından reddedileceği için açılmayabilir.",
+                )
             }
 
             if (needsSetup) {
