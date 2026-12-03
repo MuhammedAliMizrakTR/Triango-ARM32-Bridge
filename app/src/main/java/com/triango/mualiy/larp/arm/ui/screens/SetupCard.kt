@@ -110,10 +110,10 @@ fun SetupCard(
                 if (setupJob != null) {
                     StatusPill("kuruluyor", Tone.Accent)
                 } else if (needsSetup) {
-                    Button(onClick = onInstall, enabled = rootOk && !kernelBlocks) {
+                    Button(onClick = onInstall, enabled = rootOk) {
                         Icon(Icons.Rounded.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
-                        Text("Kur")
+                        Text(if (kernelBlocks) "Yine de kur" else "Kur")
                     }
                 }
             }
