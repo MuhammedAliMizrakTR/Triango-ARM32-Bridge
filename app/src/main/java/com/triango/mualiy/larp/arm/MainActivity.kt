@@ -16,13 +16,15 @@ import com.triango.mualiy.larp.arm.ui.theme.TriangoTheme
 
 class MainActivity : ComponentActivity() {
 
+    /** Set from the composition; used by [onResume] to resume setup. */
+    private var appVm: AppViewModel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val graph = (application as TriangoApp).graph
-        var appVm: AppViewModel? = null
         val factory = viewModelFactory {
             initializer { AppViewModel(graph) }
         }
