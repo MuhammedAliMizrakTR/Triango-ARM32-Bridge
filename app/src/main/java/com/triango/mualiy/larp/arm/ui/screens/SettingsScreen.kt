@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -72,6 +74,9 @@ fun SettingsScreen(
     onInstallRuntime: () -> Unit,
     onReinstallFromCache: () -> Unit,
     onVariant: (com.triango.mualiy.larp.arm.core.settings.RuntimeVariant) -> Unit,
+    onAutoResume: (Boolean) -> Unit,
+    onAutoFinishFromCache: (Boolean) -> Unit,
+    onKeepAwake: (Boolean) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -171,6 +176,41 @@ fun SettingsScreen(
                 OutlinedButton(onClick = onReinstallFromCache, modifier = Modifier.fillMaxWidth()) {
                     Text("Önbellekteki imajı yeniden yerleştir")
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    KeyValueRow("İndirme klasörü", settings.downloadDir, mono = true)
+                    KeyValueRow(
+                        "Son kurulum",
+                        if (settings.runtimeInstalledAt > 0) {
+                            java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
+                                .format(java.util.Date(settings.runtimeInstalledAt))
+                        } else {
+                            "—"
+                        },
+                    )
+                }
+                SwitchRow(
+                    title = "Kurulumu kendiliğinden tamamla",
+                    description = "Kurulum yarıda kalırsa (uygulama kapandı, cihaz yeniden başladı) " +
+                        "Triango açılışta kaldığı yerden devam eder. Yalnızca bir kez Kur'a bastıysanız etkindir.",
+                    checked = settings.autoResume,
+                    onCheckedChange = onAutoResume,
+                    icon = Icons.Rounded.Autorenew,
+                )
+                SwitchRow(
+                    title = "İndirilmiş imajdan bitir",
+                    description = "İmaj zaten indirildiyse uygulama açılışta yerleştirme adımlarını " +
+                        "kendiliğinden tamamlar.",
+                    checked = settings.autoFinishFromCache,
+                    onCheckedChange = onAutoFinishFromCache,
+                    icon = Icons.Rounded.CloudDownload,
+                )
+                SwitchRow(
+                    title = "Kurulum sırasında uyanık kal",
+                    description = "Uzun indirme sırasında cihaz uykuya geçmez; Wi-Fi kopmaz.",
+                    checked = settings.keepAwake,
+                    onCheckedChange = onKeepAwake,
+                    icon = Icons.Rounded.Bolt,
+                )
                 Button(onClick = onPrepareEnvironment, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Rounded.Storage, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))

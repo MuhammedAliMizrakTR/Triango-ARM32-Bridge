@@ -114,7 +114,10 @@ fun TriangoRoot(viewModel: AppViewModel) {
                     environment = environment,
                     runtimeVariant = settingsState.settings.runtimeVariant,
                     job = job,
-                    onVariant = viewModel::setRuntimeVariant,
+                    onVariant = { viewModel.setRuntimeVariant(it) },
+                    onAutoResume = { v -> viewModel.updateSettings { it.copy(autoResume = v) } },
+                    onAutoFinishFromCache = { v -> viewModel.updateSettings { it.copy(autoFinishFromCache = v) } },
+                    onKeepAwake = { v -> viewModel.updateSettings { it.copy(keepAwake = v) } },
                     onInstallRuntime = { viewModel.installRuntime(settingsState.settings.runtimeVariant) },
                     onReinstallFromCache = viewModel::reinstallRuntimeFromCache,
                     backups = backup.entries.map { it.packageName }.toSet(),
@@ -163,7 +166,10 @@ fun TriangoRoot(viewModel: AppViewModel) {
                     onPrepareEnvironment = viewModel::prepareEnvironment,
                     onInstallRuntime = { viewModel.installRuntime(settingsState.settings.runtimeVariant) },
                     onReinstallFromCache = viewModel::reinstallRuntimeFromCache,
-                    onVariant = viewModel::setRuntimeVariant,
+                    onVariant = { viewModel.setRuntimeVariant(it) },
+                    onAutoResume = { v -> viewModel.updateSettings { it.copy(autoResume = v) } },
+                    onAutoFinishFromCache = { v -> viewModel.updateSettings { it.copy(autoFinishFromCache = v) } },
+                    onKeepAwake = { v -> viewModel.updateSettings { it.copy(keepAwake = v) } },
                 )
             }
         }

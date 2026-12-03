@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class HomeUiState(
     val loading: Boolean = true,
@@ -148,6 +149,12 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
                 val usage = graph.packages.measureEnvironmentUsage(env)
                 graph.packages.merge(env, host, usage)
             }.onSuccess { merged ->
+                withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.triango.mualiy.larp.arm.ui.components.prewarmIcons(
+                        graph.context,
+                        merged.map { it.packageName },
+                    )
+                }
                 _home.value = _home.value.copy(apps = merged, loading = false, refreshing = false, error = null)
             if (_backup.value.apps.isEmpty()) _backup.value = _backup.value.copy(apps = merged)
             }.onFailure { t ->

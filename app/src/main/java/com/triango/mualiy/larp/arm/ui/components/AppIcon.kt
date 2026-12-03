@@ -109,10 +109,17 @@ fun IconBadge(icon: ImageBitmap?, label: String, size: Dp = 44.dp) {
     }
 }
 
-/** Exposes the icon loader to the ViewModel (so it can pre-warm lists). */
+/**
+ * Loads icons ahead of the first frame so lists do not pop in letter avatars.
+ *
+ * Called from the ViewModel after each package load, on [Dispatchers.IO]; the
+ * cache is then read synchronously by [AppIcon]'s first composition.
+ */
 fun prewarmIcons(context: Context, packages: List<String>) {
-    packages.forEach { pkg ->
-        if (!iconCache.containsKey(pkg)) iconCache[pkg] = loadIcon(context, pkg)
+    val pending = packages.filterNot { iconCache.containsKey(it) }
+    if (pending.isEmpty()) return
+    pending.chunked(32).forEach { chunk ->
+        chunk.forEach { pkg -> iconCache[pkg] = loadIcon(context, pkg) }
     }
 }
 
