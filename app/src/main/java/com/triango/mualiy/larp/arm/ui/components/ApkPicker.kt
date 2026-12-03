@@ -38,10 +38,9 @@ import com.triango.mualiy.larp.arm.core.pkg.PickedApk
  *
  * The system document picker is opened through
  * [ActivityResultContracts.OpenMultipleDocuments], which is what the previous
- * build was missing: the "APK ile aktar" method had no picker wired up at all.
- * `application/vnd.android.package-archive` is the MIME type of an APK, and
- * `*/*` is added as a fallback because several file managers report
- * `application/octet-stream` for them.
+ * build was missing: the APK method had no picker wired up at all.  The
+ * `application/vnd.android.package-archive` MIME type is used for APKs, with a
+ * generic fallback for file managers that report octet-stream.
  */
 @Composable
 fun ApkPickerCard(

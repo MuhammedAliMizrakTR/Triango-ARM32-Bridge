@@ -53,24 +53,25 @@ class ApkInstaller(
 
     /** Reads name/size/package of a picked document without copying it. */
     fun describe(uri: Uri): PickedApk {
-        var name = "seçilen.apk"
-        var size = -1L
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
-            if (cursor.moveToFirst()) {
-                if (nameIdx >= 0) name = cursor.getString(nameIdx) ?: name
-                if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) size = cursor.getLong(sizeIdx)
+        var name = "secilen.apk"
+        var size = 0L
+        runCatching {
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (cursor.moveToFirst()) {
+                    if (nameIdx >= 0) name = cursor.getString(nameIdx) ?: name
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) size = cursor.getLong(sizeIdx)
+                }
             }
         }
-        val parsed = parsePackage(uri)
         return PickedApk(
             uri = uri,
             displayName = name,
-            sizeBytes = if (size > 0) size else 0L,
-            packageName = parsed?.first,
-            label = parsed?.second ?: name.substringBeforeLast('.'),
-            versionName = parsed?.third,
+            sizeBytes = size,
+            packageName = null,
+            label = name.substringBeforeLast('.'),
+            versionName = null,
         )
     }
 
@@ -168,27 +169,6 @@ class ApkInstaller(
         }
         return shell.exec(settings.envCommand("pm install-commit $sessionId"), 10 * 60_000)
     }
-
-    /**
-     * Best-effort APK parsing with the platform's own archive parser; returns
-     * (packageName, label, versionName) or null when the APK is unreadable.
-     */
-    private fun parsePackage(uri: Uri): Triple<String, String?, String?>? = runCatching {
-        val info = context.contentResolver.openFileDescriptor(uri, "r") ?: return null
-        info.use {
-            val archive = context.packageManager.getPackageArchiveInfo(
-                uri.path ?: return null,
-                PackageManager.GET_META_DATA,
-            )
-            archive?.let { a ->
-                a.applicationInfo?.sourceDir = uri.path
-                val label = a.applicationInfo?.let { ai ->
-                    runCatching { context.packageManager.getApplicationLabel(ai).toString() }.getOrNull()
-                }
-                Triple(a.packageName, label, a.versionName)
-            }
-        }
-    }.getOrNull()
 
     private fun parseFile(file: File): Triple<String, String?, String?>? = runCatching {
         val archive = context.packageManager.getPackageArchiveInfo(

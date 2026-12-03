@@ -69,18 +69,16 @@ enum class RuntimeVariant(
     Vanilla(
         label = "LineageOS 20 · Vanilla",
         sizeMb = 1150,
-        armUrl = BASE + "system/lineage/waydroid_arm/lineage-20.0-20260927-VANILLA-waydroid_arm-system.zip",
-        vendorUrl = BASE + "vendor/waydroid_arm/lineage-20.0-20260927-MAINLINE-waydroid_arm-vendor.zip",
+        armUrl = IMAGES + "system/lineage/waydroid_arm/lineage-20.0-20260927-VANILLA-waydroid_arm-system.zip",
+        vendorUrl = IMAGES + "vendor/waydroid_arm/lineage-20.0-20260927-MAINLINE-waydroid_arm-vendor.zip",
     ),
     Gapps(
         label = "LineageOS 20 · GApps",
         sizeMb = 1500,
-        armUrl = BASE + "system/lineage/waydroid_arm/lineage-20.0-20260402-GAPPS-waydroid_arm-system.zip",
-        vendorUrl = BASE + "vendor/waydroid_arm/lineage-20.0-20260403-MAINLINE-waydroid_arm-vendor.zip",
+        armUrl = IMAGES + "system/lineage/waydroid_arm/lineage-20.0-20260402-GAPPS-waydroid_arm-system.zip",
+        vendorUrl = IMAGES + "vendor/waydroid_arm/lineage-20.0-20260403-MAINLINE-waydroid_arm-vendor.zip",
     ),
     ;
-
-    companion object {
-        private const val BASE = "https://sourceforge.net/projects/waydroid/files/images/"
-    }
 }
+
+private const val IMAGES = "https://sourceforge.net/projects/waydroid/files/images/"
